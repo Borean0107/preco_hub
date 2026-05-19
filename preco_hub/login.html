@@ -40,7 +40,10 @@
 
                     <div class="mb-3">
                         <label for="senha" class="form-label">Senha</label>
-                        <input type="password" class="form-control" id="senha" placeholder="Digite sua senha" required>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="senha" placeholder="Digite sua senha" required>
+                            <button type="button" class="btn btn-outline-secondary" id="toggleSenha" aria-label="Mostrar senha">Mostrar</button>
+                        </div>
                     </div>
 
                     <div id="mensagemLogin" class="alert d-none" role="alert"></div>

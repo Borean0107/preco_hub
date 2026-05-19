@@ -142,6 +142,22 @@ function esconderMensagemLogin() {
     mensagemLogin.textContent = "";
 }
 
+function configurarToggleSenha() {
+    const senhaInput = document.getElementById("senha");
+    const toggleSenha = document.getElementById("toggleSenha");
+
+    if (!senhaInput || !toggleSenha) {
+        return;
+    }
+
+    toggleSenha.addEventListener("click", function () {
+        const senhaVisivel = senhaInput.type === "text";
+        senhaInput.type = senhaVisivel ? "password" : "text";
+        toggleSenha.textContent = senhaVisivel ? "Mostrar" : "Ocultar";
+        toggleSenha.setAttribute("aria-label", senhaVisivel ? "Mostrar senha" : "Ocultar senha");
+    });
+}
+
 function salvarUsuarioLogado(usuario) {
     localStorage.setItem(STORAGE_USUARIO_LOGADO, JSON.stringify(usuario));
 }
@@ -165,6 +181,7 @@ function redirecionarUsuarioLogado(usuario) {
 }
 
 animarEntradaLogin();
+configurarToggleSenha();
 
 fetch("backend/auth/me.php", {
     credentials: "include",
