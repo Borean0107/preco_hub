@@ -9,11 +9,13 @@ const API_LISTA_QUANTIDADE = "backend/listas/quantidade.php";
 let produtosBackendPromise = null;
 let estrategiaRenderId = 0;
 let listaAtualPdf = [];
+let logosMercadosPdfPromise = null;
 
 const ORDEM_MERCADOS = [
     "Savegnago",
     "Favetta",
-    "Pague Menos"
+    "Pague Menos",
+    "Delta"
 ];
 
 const LOGOS_MERCADOS = {
@@ -21,6 +23,40 @@ const LOGOS_MERCADOS = {
     "favetta": "assets/img/logo%20mercados/Logo%20Favetta.png",
     "pague menos": "assets/img/logo%20mercados/Logo%20Pague%20Menos.png",
     "savegnago": "assets/img/logo%20mercados/Logo%20Savegnago.png"
+};
+
+const TEMA_MERCADO_PDF_PADRAO = {
+    principal: "#2563EB",
+    texto: "#1E3A8A",
+    fundo: "#EFF6FF",
+    borda: "#BFDBFE"
+};
+
+const TEMAS_MERCADOS_PDF = {
+    "delta": {
+        principal: "#DC2626",
+        texto: "#7F1D1D",
+        fundo: "#FEF2F2",
+        borda: "#FECACA"
+    },
+    "favetta": {
+        principal: "#0F766E",
+        texto: "#134E4A",
+        fundo: "#F0FDFA",
+        borda: "#99F6E4"
+    },
+    "pague menos": {
+        principal: "#2563EB",
+        texto: "#1E3A8A",
+        fundo: "#EFF6FF",
+        borda: "#BFDBFE"
+    },
+    "savegnago": {
+        principal: "#047857",
+        texto: "#064E3B",
+        fundo: "#ECFDF5",
+        borda: "#A7F3D0"
+    }
 };
 
 function formatarPreco(valor) {
@@ -50,6 +86,169 @@ function normalizarTexto(texto) {
 
 function obterLogoMercado(nomeMercado) {
     return LOGOS_MERCADOS[normalizarTexto(nomeMercado)] || "";
+}
+
+function obterTemaMercadoPdf(nomeMercado) {
+    return TEMAS_MERCADOS_PDF[normalizarTexto(nomeMercado)] || TEMA_MERCADO_PDF_PADRAO;
+}
+
+function converterHexParaRgb(cor) {
+    const valor = String(cor || "")
+        .replace("#", "")
+        .trim();
+    const hex = valor.length === 3
+        ? valor.split("").map(function (item) {
+            return item + item;
+        }).join("")
+        : valor;
+
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
+        return {
+            r: 30,
+            g: 41,
+            b: 59
+        };
+    }
+
+    const numero = parseInt(hex, 16);
+
+    return {
+        r: (numero >> 16) & 255,
+        g: (numero >> 8) & 255,
+        b: numero & 255
+    };
+}
+
+function aplicarCorPreenchimentoPdf(pdf, cor) {
+    const rgb = converterHexParaRgb(cor);
+    pdf.setFillColor(rgb.r, rgb.g, rgb.b);
+}
+
+function aplicarCorBordaPdf(pdf, cor) {
+    const rgb = converterHexParaRgb(cor);
+    pdf.setDrawColor(rgb.r, rgb.g, rgb.b);
+}
+
+function aplicarCorTextoPdf(pdf, cor) {
+    const rgb = converterHexParaRgb(cor);
+    pdf.setTextColor(rgb.r, rgb.g, rgb.b);
+}
+
+function carregarImagemPdf(caminho) {
+    return new Promise(function (resolve) {
+        if (!caminho) {
+            resolve(null);
+            return;
+        }
+
+        const imagem = new Image();
+
+        imagem.onload = function () {
+            const largura = imagem.naturalWidth || imagem.width;
+            const altura = imagem.naturalHeight || imagem.height;
+
+            if (!largura || !altura) {
+                resolve(null);
+                return;
+            }
+
+            try {
+                const canvas = document.createElement("canvas");
+                const contexto = canvas.getContext("2d");
+
+                if (!contexto) {
+                    resolve(null);
+                    return;
+                }
+
+                canvas.width = largura;
+                canvas.height = altura;
+                contexto.drawImage(imagem, 0, 0);
+
+                resolve({
+                    src: canvas.toDataURL("image/png"),
+                    largura: largura,
+                    altura: altura
+                });
+            } catch (erro) {
+                console.warn("Nao foi possivel preparar a imagem para o PDF:", caminho, erro);
+                resolve(null);
+            }
+        };
+
+        imagem.onerror = function () {
+            resolve(null);
+        };
+
+        imagem.src = caminho;
+    });
+}
+
+function carregarLogosMercadosPdf() {
+    if (!logosMercadosPdfPromise) {
+        const entradas = Object.entries(LOGOS_MERCADOS);
+
+        logosMercadosPdfPromise = Promise.all(entradas.map(function (entrada) {
+            const chave = entrada[0];
+            const caminho = entrada[1];
+
+            return carregarImagemPdf(caminho).then(function (imagem) {
+                return {
+                    chave: chave,
+                    imagem: imagem
+                };
+            });
+        })).then(function (resultados) {
+            return resultados.reduce(function (logos, item) {
+                if (item.imagem) {
+                    logos[item.chave] = item.imagem;
+                }
+
+                return logos;
+            }, {});
+        });
+    }
+
+    return logosMercadosPdfPromise;
+}
+
+function obterLogoMercadoPdf(logosMercadosPdf, nomeMercado) {
+    return (logosMercadosPdf || {})[normalizarTexto(nomeMercado)] || null;
+}
+
+function obterIniciaisMercado(nomeMercado) {
+    const partes = String(nomeMercado || "Mercado")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+
+    return (partes.length ? partes : ["Mercado"])
+        .slice(0, 2)
+        .map(function (parte) {
+            return parte.charAt(0);
+        })
+        .join("")
+        .toUpperCase();
+}
+
+function adicionarImagemAjustadaPdf(pdf, imagem, x, y, larguraMaxima, alturaMaxima) {
+    if (!imagem || !imagem.src || !imagem.largura || !imagem.altura) {
+        return false;
+    }
+
+    const escala = Math.min(larguraMaxima / imagem.largura, alturaMaxima / imagem.altura);
+    const largura = imagem.largura * escala;
+    const altura = imagem.altura * escala;
+    const imagemX = x + ((larguraMaxima - largura) / 2);
+    const imagemY = y + ((alturaMaxima - altura) / 2);
+
+    try {
+        pdf.addImage(imagem.src, "PNG", imagemX, imagemY, largura, altura);
+        return true;
+    } catch (erro) {
+        console.warn("Nao foi possivel adicionar imagem ao PDF:", erro);
+        return false;
+    }
 }
 
 function renderizarTituloMercadoComLogo(nomeMercado) {
@@ -1069,7 +1268,79 @@ function adicionarResumoPdf(pdf, estado, lista) {
     estado.y += 28;
 }
 
-function adicionarItemPdf(pdf, estado, item) {
+function adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf) {
+    const larguraUtil = estado.larguraPagina - (estado.margem * 2);
+    const tema = obterTemaMercadoPdf(mercado);
+    const alturaCabecalho = 18;
+    const tamanhoLogo = 12;
+    const subtotal = "Subtotal: " + formatarPreco(calcularSubtotalMercado(listaAtualPdf, mercado));
+
+    adicionarPaginaSeNecessario(pdf, estado, alturaCabecalho + 7);
+
+    const topo = estado.y - 4;
+    const xLogo = estado.margem + 5;
+    const yLogo = topo + 3;
+
+    aplicarCorPreenchimentoPdf(pdf, tema.fundo);
+    aplicarCorBordaPdf(pdf, tema.borda);
+    pdf.roundedRect(estado.margem, topo, larguraUtil, alturaCabecalho, 3, 3, "FD");
+
+    pdf.setFillColor(255, 255, 255);
+    pdf.roundedRect(xLogo, yLogo, tamanhoLogo, tamanhoLogo, 2, 2, "F");
+
+    const logoMercado = obterLogoMercadoPdf(logosMercadosPdf, mercado);
+    const adicionouLogo = adicionarImagemAjustadaPdf(
+        pdf,
+        logoMercado,
+        xLogo + 1.5,
+        yLogo + 1.5,
+        tamanhoLogo - 3,
+        tamanhoLogo - 3
+    );
+
+    if (!adicionouLogo) {
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(8);
+        aplicarCorTextoPdf(pdf, tema.principal);
+        pdf.text(obterIniciaisMercado(mercado), xLogo + (tamanhoLogo / 2), yLogo + 7.7, {
+            align: "center"
+        });
+    }
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(9);
+    const larguraSubtotal = Math.min(64, pdf.getTextWidth(subtotal) + 9);
+    const xSubtotal = estado.larguraPagina - estado.margem - 5 - larguraSubtotal;
+    const ySubtotal = topo + 4.7;
+
+    pdf.setFillColor(255, 255, 255);
+    pdf.roundedRect(xSubtotal, ySubtotal, larguraSubtotal, 8.8, 2, 2, "F");
+    aplicarCorTextoPdf(pdf, tema.texto);
+    pdf.text(subtotal, xSubtotal + larguraSubtotal - 4.5, ySubtotal + 5.9, {
+        align: "right"
+    });
+
+    const xNome = xLogo + tamanhoLogo + 5;
+    const larguraNome = Math.max(40, xSubtotal - xNome - 4);
+    const nomeMercado = String(mercado || "Mercado");
+    let tamanhoFonteNome = 12;
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(tamanhoFonteNome);
+    while (pdf.getTextWidth(nomeMercado) > larguraNome && tamanhoFonteNome > 9) {
+        tamanhoFonteNome -= 0.5;
+        pdf.setFontSize(tamanhoFonteNome);
+    }
+
+    aplicarCorTextoPdf(pdf, tema.principal);
+    pdf.text(nomeMercado, xNome, topo + 10.9);
+
+    estado.y = topo + alturaCabecalho + 8;
+
+    return tema;
+}
+
+function adicionarItemPdf(pdf, estado, item, tema) {
     const larguraUtil = estado.larguraPagina - (estado.margem * 2);
     const status = item.comprado ? "[x]" : "[ ]";
     const nome = status + " " + item.nome + (item.marca ? " - " + item.marca : "");
@@ -1089,12 +1360,17 @@ function adicionarItemPdf(pdf, estado, item) {
         alturaLinha: 4.5
     });
 
-    pdf.setDrawColor(226, 232, 240);
+    if (tema) {
+        aplicarCorBordaPdf(pdf, tema.borda);
+    } else {
+        pdf.setDrawColor(226, 232, 240);
+    }
+
     pdf.line(estado.margem, estado.y, estado.larguraPagina - estado.margem, estado.y);
     estado.y += 5;
 }
 
-function gerarPdfChecklistDireto() {
+function gerarPdfChecklistDireto(logosMercadosPdf) {
     const pdf = new window.jspdf.jsPDF("p", "mm", "a4");
     const data = new Date().toLocaleDateString("pt-BR");
     const estado = {
@@ -1125,30 +1401,17 @@ function gerarPdfChecklistDireto() {
         const itensMercado = listaOrdenada.filter(function (item) {
             return item.mercado === mercado;
         });
+        const tema = adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf);
 
-        adicionarPaginaSeNecessario(pdf, estado, 18);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(12);
-        pdf.setTextColor("#15803D");
-        pdf.text(mercado, estado.margem, estado.y);
-
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(9);
-        pdf.setTextColor("#64748B");
-        pdf.text("Subtotal: " + formatarPreco(calcularSubtotalMercado(listaAtualPdf, mercado)), estado.larguraPagina - estado.margem, estado.y, {
-            align: "right"
-        });
-
-        estado.y += 8;
         itensMercado.forEach(function (item) {
-            adicionarItemPdf(pdf, estado, item);
+            adicionarItemPdf(pdf, estado, item, tema);
         });
     });
 
     return pdf;
 }
 
-function baixarPdfChecklist() {
+async function baixarPdfChecklist() {
     const botaoPdf = document.getElementById("baixarPdfLista");
 
     if (!bibliotecasPdfDisponiveis()) {
@@ -1167,7 +1430,8 @@ function baixarPdfChecklist() {
     }
 
     try {
-        const pdf = gerarPdfChecklistDireto();
+        const logosMercadosPdf = await carregarLogosMercadosPdf();
+        const pdf = gerarPdfChecklistDireto(logosMercadosPdf);
         pdf.save(nomeArquivoChecklistPdf());
     } catch (erro) {
         console.error(erro);
