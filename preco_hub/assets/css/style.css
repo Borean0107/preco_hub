@@ -931,6 +931,10 @@ main {
     min-width: 0;
 }
 
+.mercado-titulo-com-logo {
+    flex-wrap: wrap;
+}
+
 .product-card .mercado-logo-card,
 body[data-site="usuario"] .product-card .mercado-logo-card {
     flex: 0 0 auto;
@@ -1293,6 +1297,33 @@ body.filtro-produtos-ativo .produtos-secundarios {
     padding-top: 14px;
 }
 
+.mercado-bloco-vantajoso {
+    border-top-color: rgba(34, 197, 94, 0.42);
+}
+
+.mercado-vantajoso-selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid rgba(34, 197, 94, 0.28);
+    border-radius: 999px;
+    background-color: rgba(34, 197, 94, 0.10);
+    color: #15803D;
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.mercado-vantajoso-icone {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    object-fit: contain;
+}
+
 .badge-subtotal {
     background-color: rgba(37, 99, 235, 0.08);
     color: var(--azul);
@@ -1309,6 +1340,98 @@ body.filtro-produtos-ativo .produtos-secundarios {
     padding: 16px;
 }
 
+.estrategia-destaque {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 14px;
+    padding: 13px 14px;
+    border: 1px solid rgba(34, 197, 94, 0.28);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.13), rgba(37, 99, 235, 0.06));
+}
+
+.estrategia-destaque-icone {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.estrategia-destaque span,
+.estrategia-destaque strong,
+.estrategia-destaque small {
+    display: block;
+}
+
+.estrategia-destaque span {
+    color: #15803D;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: uppercase;
+}
+
+.estrategia-destaque strong {
+    color: var(--texto);
+    font-size: 1.05rem;
+    line-height: 1.25;
+}
+
+.estrategia-destaque small {
+    margin-top: 2px;
+    color: #64748B;
+    font-weight: 600;
+}
+
+.estrategia-comparativo {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.estrategia-comparativo > div {
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+    background-color: #FFFFFF;
+}
+
+.estrategia-comparativo span,
+.estrategia-comparativo strong,
+.estrategia-comparativo small {
+    display: block;
+}
+
+.estrategia-comparativo span,
+.estrategia-lista-titulo {
+    color: #64748B;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: uppercase;
+}
+
+.estrategia-comparativo strong {
+    margin-top: 3px;
+    color: var(--texto);
+    font-size: 1.02rem;
+    line-height: 1.25;
+}
+
+.estrategia-comparativo small {
+    margin-top: 4px;
+    color: #64748B;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.estrategia-lista-titulo {
+    margin: 0 0 8px;
+}
+
 .estrategia-item {
     background-color: var(--branco);
     border: 1px solid var(--borda);
@@ -1316,8 +1439,18 @@ body.filtro-produtos-ativo .produtos-secundarios {
     padding: 10px 12px;
 }
 
+.estrategia-item-vantajoso {
+    border-color: rgba(34, 197, 94, 0.38);
+    box-shadow: inset 4px 0 0 var(--verde);
+}
+
 .texto-economia {
     color: var(--verde);
+    font-weight: 700;
+}
+
+.texto-atencao {
+    color: #B45309 !important;
     font-weight: 700;
 }
 
@@ -3100,6 +3233,10 @@ textarea {
 
     .estrategia-item {
         overflow-wrap: anywhere;
+    }
+
+    .estrategia-comparativo {
+        grid-template-columns: 1fr;
     }
 
     .comparador-grafico-principal,

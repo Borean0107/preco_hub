@@ -3,6 +3,7 @@
 require_once __DIR__ . "/../config/session.php";
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/../helpers/response.php";
+require_once __DIR__ . "/../helpers/csrf.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     jsonResponse(false, "Método não permitido.", null, 405);
@@ -33,5 +34,6 @@ $_SESSION["usuario_email"] = $usuario["email_usuario"];
 jsonResponse(true, "Login realizado com sucesso.", [
     "id" => $usuario["id_usuario"],
     "nome" => $usuario["nome_usuario"],
-    "email" => $usuario["email_usuario"]
+    "email" => $usuario["email_usuario"],
+    "csrf_token" => obterCsrfToken()
 ]);

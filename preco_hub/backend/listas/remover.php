@@ -3,10 +3,13 @@
 require_once __DIR__ . "/../middleware/auth.php";
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/../helpers/response.php";
+require_once __DIR__ . "/../helpers/csrf.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     jsonResponse(false, "Metodo nao permitido.", null, 405);
 }
+
+exigirCsrfToken();
 
 $usuarioId = $_SESSION["usuario_id"];
 $idListaProduto = $_POST["id_lista_produto"] ?? "";

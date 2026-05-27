@@ -376,12 +376,16 @@ async function adicionarProdutoNaLista(idProduto, nome, botao) {
     }
 
     try {
+        const headers = window.PrecoHubSecurity
+            ? await window.PrecoHubSecurity.criarHeaders()
+            : {
+                "Accept": "application/json"
+            };
+
         const response = await fetch(API_ADICIONAR_LISTA, {
             method: "POST",
             credentials: "include",
-            headers: {
-                "Accept": "application/json"
-            },
+            headers: headers,
             body: new URLSearchParams({ id_produto: idProduto })
         });
         const data = await response.json();
@@ -695,11 +699,28 @@ function criarCardProduto(produto) {
     coluna.dataset.categoria = produto.categoria || produto.nome_categoria || "";
     coluna.dataset.destaque = produtoEstaEmDestaque(produto) ? "1" : "0";
 
-    const precosOrdenados = (produto.precos || []).slice().sort(function (a, b) {
-        return Number(a.preco) - Number(b.preco);
-    });
+    const precosOrdenados = (produto.precos || [])
+        .map(function (item) {
+            return {
+                mercado: item.mercado || "Mercado",
+                preco: Number(item.preco),
+                disponibilidade: item.disponibilidade !== false
+            };
+        })
+        .filter(function (item) {
+            return Number.isFinite(item.preco);
+        })
+        .sort(function (a, b) {
+            if (a.disponibilidade !== b.disponibilidade) {
+                return a.disponibilidade ? -1 : 1;
+            }
 
-    const melhorPreco = precosOrdenados[0];
+            return a.preco - b.preco;
+        });
+
+    const melhorPreco = precosOrdenados.find(function (item) {
+        return item.disponibilidade;
+    });
     const temPrecos = Boolean(melhorPreco);
     const nomeSeguro = escaparHtml(produto.nome || "Produto sem nome");
     const marcaSeguro = escaparHtml(produto.marca || produto.nome_fabricante || "Marca nao informada");
@@ -716,11 +737,16 @@ function criarCardProduto(produto) {
                 <p class="product-card-brand">${marcaSeguro}</p>
 
                 <ul class="list-group list-group-flush mt-3 price-list">
-                    ${temPrecos ? precosOrdenados.map(function (item, index) {
+                    ${precosOrdenados.length ? precosOrdenados.map(function (item) {
+                        const melhor = melhorPreco
+                            && item.disponibilidade
+                            && item.mercado === melhorPreco.mercado
+                            && Number(item.preco) === Number(melhorPreco.preco);
+
                         return `
-                            <li class="list-group-item d-flex justify-content-between price-item ${index === 0 ? "lowest-price" : ""}" data-preco="${item.preco}">
+                            <li class="list-group-item d-flex justify-content-between price-item ${melhor ? "lowest-price" : ""}" data-preco="${item.preco}">
                                 ${renderizarNomeMercadoComLogo(item.mercado || "Mercado")}
-                                <span>${formatarPreco(item.preco)}</span>
+                                <span>${formatarPreco(item.preco)}${item.disponibilidade ? "" : " (indisponivel)"}</span>
                             </li>
                         `;
                     }).join("") : `

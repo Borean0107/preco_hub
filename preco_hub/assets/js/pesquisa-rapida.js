@@ -70,11 +70,12 @@
             .map(function (preco) {
                 return {
                     mercado: preco.mercado || "Mercado",
-                    preco: Number(preco.preco)
+                    preco: Number(preco.preco),
+                    disponibilidade: preco.disponibilidade !== false
                 };
             })
             .filter(function (preco) {
-                return Number.isFinite(preco.preco);
+                return Number.isFinite(preco.preco) && preco.disponibilidade;
             })
             .sort(function (a, b) {
                 return a.preco - b.preco;
@@ -228,12 +229,16 @@
         botao.textContent = "Adicionando...";
 
         try {
+            const headers = window.PrecoHubSecurity
+                ? await window.PrecoHubSecurity.criarHeaders()
+                : {
+                    "Accept": "application/json"
+                };
+
             const response = await fetch(API_ADICIONAR_LISTA, {
                 method: "POST",
                 credentials: "include",
-                headers: {
-                    "Accept": "application/json"
-                },
+                headers: headers,
                 body: new URLSearchParams({ id_produto: idProduto })
             });
             const dados = await response.json();

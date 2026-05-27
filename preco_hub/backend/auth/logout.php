@@ -1,6 +1,16 @@
 <?php
 require_once __DIR__ . "/../config/session.php";
 require_once __DIR__ . "/../helpers/response.php";
+require_once __DIR__ . "/../helpers/csrf.php";
+
+if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    jsonResponse(false, "Metodo nao permitido.", null, 405);
+}
+
+if (isset($_SESSION["usuario_id"])) {
+    exigirCsrfToken();
+}
+
 session_unset();
 session_destroy();
 

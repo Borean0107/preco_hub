@@ -4,10 +4,13 @@ require_once __DIR__ . "/../middleware/admin.php";
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/../helpers/response.php";
 require_once __DIR__ . "/../helpers/produto_schema.php";
+require_once __DIR__ . "/../helpers/csrf.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     jsonResponse(false, "Metodo nao permitido.", null, 405);
 }
+
+exigirCsrfToken();
 
 if (!isset($_FILES["arquivo"]) || $_FILES["arquivo"]["error"] !== UPLOAD_ERR_OK) {
     jsonResponse(false, "Nenhum arquivo CSV ou XLSX foi enviado.", null, 400);

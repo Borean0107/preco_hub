@@ -3,10 +3,13 @@ require_once __DIR__ . "/../middleware/admin.php";
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/../helpers/response.php";
 require_once __DIR__ . "/../helpers/produto_schema.php";
+require_once __DIR__ . "/../helpers/csrf.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     jsonResponse(false, "Metodo nao permitido.", null, 405);
 }
+
+exigirCsrfToken();
 
 $produtoId = isset($_POST["id_produto"]) ? filter_var($_POST["id_produto"], FILTER_VALIDATE_INT) : null;
 $editando = $produtoId && $produtoId > 0;

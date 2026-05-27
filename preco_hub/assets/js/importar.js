@@ -21,8 +21,15 @@ async function importarCSV(event) {
     resultado.textContent = "Processando planilha...";
 
     try {
+        const headers = window.PrecoHubSecurity
+            ? await window.PrecoHubSecurity.criarHeaders()
+            : {
+                "Accept": "application/json"
+            };
+
         const response = await fetch("backend/importar/importar.php", {
             method: "POST",
+            headers: headers,
             body: formData
         });
 

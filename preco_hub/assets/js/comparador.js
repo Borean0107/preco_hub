@@ -29,13 +29,15 @@ function normalizarPrecos(precos) {
             if (typeof preco === "object" && preco !== null) {
                 return {
                     mercado: preco.mercado || "",
-                    preco: obterValorPreco(preco)
+                    preco: obterValorPreco(preco),
+                    disponibilidade: preco.disponibilidade !== false
                 };
             }
 
             return {
                 mercado: "",
-                preco: obterValorPreco(preco)
+                preco: obterValorPreco(preco),
+                disponibilidade: true
             };
         })
         .filter(function (preco) {
@@ -498,9 +500,13 @@ function iniciarSeletorProduto() {
 function obterPrecosProdutoOrdenados(produto) {
     return normalizarPrecos(produto ? produto.precos : [])
         .filter(function (preco) {
-            return String(preco.mercado || "").trim() !== "";
+            return String(preco.mercado || "").trim() !== "" && preco.disponibilidade;
         })
         .sort(function (a, b) {
+            if (a.disponibilidade !== b.disponibilidade) {
+                return a.disponibilidade ? -1 : 1;
+            }
+
             if (a.preco !== b.preco) {
                 return a.preco - b.preco;
             }
@@ -776,13 +782,19 @@ function escaparHtml(valor) {
 }
 
 function obterMelhorPreco(precos) {
-    const precosValidos = normalizarPrecos(precos);
+    const precosValidos = normalizarPrecos(precos).filter(function (preco) {
+        return preco.disponibilidade;
+    });
     if (precosValidos.length === 0) return null;
     return precosValidos.reduce((a, b) => a.preco < b.preco ? a : b);
 }
 
 function calcularEconomia(precos) {
-    const valores = normalizarPrecos(precos).map(p => p.preco);
+    const valores = normalizarPrecos(precos)
+        .filter(function (preco) {
+            return preco.disponibilidade;
+        })
+        .map(p => p.preco);
     if (valores.length < 2) return 0;
     const precoMax = Math.max(...valores);
     const precoMin = Math.min(...valores);
@@ -792,7 +804,9 @@ function calcularEconomia(precos) {
 function obterPrecoMercado(precos, nomeMercado) {
     if (!Array.isArray(precos)) return null;
 
-    const preco = precos.find(p => p.mercado === nomeMercado);
+    const preco = precos.find(function (p) {
+        return p.mercado === nomeMercado && p.disponibilidade;
+    });
     return preco ? preco.preco : null;
 }
 
@@ -1096,7 +1110,9 @@ function calcularEstatisticas() {
         const economia = calcularEconomia(produto.precos);
         economiaTotal += economia;
 
-        normalizarPrecos(produto.precos).forEach(function (p) {
+        normalizarPrecos(produto.precos).filter(function (p) {
+            return p.disponibilidade;
+        }).forEach(function (p) {
             const mercado = String(p.mercado || "").trim();
 
             if (mercado) {

@@ -72,7 +72,7 @@ $sql .= " AND mp.preco_produto_mercado BETWEEN :preco_min AND :preco_max";
 $params[":preco_min"] = $precoMin;
 $params[":preco_max"] = $precoMax;
 
-$sql .= " ORDER BY p.nome_produto ASC, mp.preco_produto_mercado ASC LIMIT 80";
+$sql .= " ORDER BY p.nome_produto ASC, mp.disponibilidade_produto DESC, mp.preco_produto_mercado ASC LIMIT 80";
 
 try {
     $stmt = $pdo->prepare($sql);

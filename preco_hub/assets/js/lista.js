@@ -10,6 +10,7 @@ let produtosBackendPromise = null;
 let estrategiaRenderId = 0;
 let listaAtualPdf = [];
 let logosMercadosPdfPromise = null;
+let mercadoVantajosoAtual = "";
 
 const ORDEM_MERCADOS = [
     "Savegnago",
@@ -17,6 +18,8 @@ const ORDEM_MERCADOS = [
     "Pague Menos",
     "Delta"
 ];
+
+const ICONE_MERCADO_VANTAJOSO = "assets/img/correct.png";
 
 const LOGOS_MERCADOS = {
     "delta": "assets/img/logo%20mercados/Logo%20Delta.png",
@@ -251,7 +254,16 @@ function adicionarImagemAjustadaPdf(pdf, imagem, x, y, larguraMaxima, alturaMaxi
     }
 }
 
-function renderizarTituloMercadoComLogo(nomeMercado) {
+function criarSeloMercadoVantajosoHtml() {
+    return `
+        <span class="mercado-vantajoso-selo" title="Mercado mais vantajoso">
+            <img src="${ICONE_MERCADO_VANTAJOSO}" class="mercado-vantajoso-icone" alt="" loading="lazy" decoding="async" aria-hidden="true">
+            <span>Mais vantajoso</span>
+        </span>
+    `;
+}
+
+function renderizarTituloMercadoComLogo(nomeMercado, destacado) {
     const mercadoSeguro = escaparHtml(nomeMercado || "Mercado");
     const logoMercado = obterLogoMercado(nomeMercado);
 
@@ -259,6 +271,7 @@ function renderizarTituloMercadoComLogo(nomeMercado) {
         <span class="mercado-titulo-com-logo">
             ${logoMercado ? `<img src="${logoMercado}" class="mercado-logo-checklist" alt="" loading="lazy" decoding="async" aria-hidden="true">` : ""}
             <span>${mercadoSeguro}</span>
+            ${destacado ? criarSeloMercadoVantajosoHtml() : ""}
         </span>
     `;
 }
@@ -281,7 +294,14 @@ function obterValorPreco(item) {
     return Number.isFinite(numero) ? numero : null;
 }
 
-function normalizarPrecos(precos) {
+function precoEstaDisponivel(preco) {
+    return !(preco && preco.disponibilidade === false);
+}
+
+function normalizarPrecos(precos, opcoes) {
+    const configuracao = opcoes || {};
+    const somenteDisponiveis = configuracao.somenteDisponiveis !== false;
+
     if (!Array.isArray(precos)) {
         return [];
     }
@@ -290,12 +310,25 @@ function normalizarPrecos(precos) {
         .map(function (preco) {
             return {
                 mercado: preco && preco.mercado ? preco.mercado : "",
-                preco: obterValorPreco(preco)
+                preco: obterValorPreco(preco),
+                disponibilidade: precoEstaDisponivel(preco)
             };
         })
         .filter(function (preco) {
-            return preco.mercado && preco.preco !== null;
+            return preco.mercado
+                && preco.preco !== null
+                && (!somenteDisponiveis || preco.disponibilidade);
         });
+}
+
+function obterPrecoNumericoItem(item) {
+    const preco = obterValorPreco(item && item.preco);
+    return preco !== null ? preco : null;
+}
+
+function formatarPrecoOpcional(valor) {
+    const preco = obterValorPreco(valor);
+    return preco !== null ? formatarPreco(preco) : "Sem preco cadastrado";
 }
 
 async function buscarProdutosBackend() {
@@ -354,6 +387,7 @@ async function buscarLista() {
             quantidade: Math.max(Number(item.quantidade) || 1, 1),
             preco: Number(item.preco) || 0,
             mercado: item.mercado || "Mercado",
+            disponibilidade: item.disponibilidade !== false,
             comprado: Boolean(item.comprado)
         };
     });
@@ -473,8 +507,8 @@ function obterAnaliseItem(item, produtosPorId) {
 
     if (!produto) {
         return {
-            mercado: item.mercado,
-            preco: precoAtual,
+            mercado: item.disponibilidade !== false ? item.mercado : "",
+            preco: item.disponibilidade !== false ? precoAtual : null,
             economia: 0,
             quantidade: item.quantidade
         };
@@ -484,8 +518,8 @@ function obterAnaliseItem(item, produtosPorId) {
 
     if (precos.length === 0) {
         return {
-            mercado: item.mercado,
-            preco: precoAtual,
+            mercado: item.disponibilidade !== false ? item.mercado : "",
+            preco: item.disponibilidade !== false ? precoAtual : null,
             economia: 0,
             quantidade: item.quantidade
         };
@@ -507,13 +541,215 @@ function obterAnaliseItem(item, produtosPorId) {
     };
 }
 
+function obterPrecoProdutoNoMercado(produto, nomeMercado) {
+    const mercadoNormalizado = normalizarTexto(nomeMercado);
+
+    if (!produto || !mercadoNormalizado) {
+        return null;
+    }
+
+    const precoMercado = normalizarPrecos(produto.precos).find(function (preco) {
+        return normalizarTexto(preco.mercado) === mercadoNormalizado;
+    });
+
+    return precoMercado ? precoMercado.preco : null;
+}
+
+function obterPrecoItemNoMercado(item, produto, nomeMercado) {
+    const precoMercado = obterPrecoProdutoNoMercado(produto, nomeMercado);
+
+    if (precoMercado !== null) {
+        return precoMercado;
+    }
+
+    if (normalizarTexto(item && item.mercado) === normalizarTexto(nomeMercado) && item.disponibilidade !== false) {
+        return obterValorPreco(item && item.preco);
+    }
+
+    return null;
+}
+
+function criarAnalisesLista(lista, produtosPorId) {
+    return lista.map(function (item) {
+        const analise = obterAnaliseItem(item, produtosPorId);
+
+        return {
+            id: item.id,
+            id_produto: item.id_produto,
+            nome: item.nome,
+            marca: item.marca || "",
+            comprado: Boolean(item.comprado),
+            mercadoOriginal: item.mercado,
+            precoOriginal: Number(item.preco) || 0,
+            mercado: analise.mercado,
+            preco: obterValorPreco(analise.preco),
+            economia: Number(analise.economia) || 0,
+            quantidade: Math.max(Number(item.quantidade) || 1, 1)
+        };
+    });
+}
+
+function agruparAnalisesPorMercado(analises) {
+    const mercados = [...new Set(
+        analises.map(function (item) {
+            return item.mercado;
+        }).filter(Boolean)
+    )];
+
+    return mercados.map(function (mercado) {
+        const itensDoMercado = analises.filter(function (item) {
+            return item.mercado === mercado;
+        });
+
+        const subtotal = itensDoMercado.reduce(function (soma, item) {
+            const preco = obterValorPreco(item.preco);
+            return preco === null ? soma : soma + preco * item.quantidade;
+        }, 0);
+
+        const quantidade = itensDoMercado.reduce(function (soma, item) {
+            return soma + item.quantidade;
+        }, 0);
+
+        return {
+            mercado: mercado,
+            quantidade: quantidade,
+            subtotal: subtotal
+        };
+    });
+}
+
+function compararGruposVantajosos(a, b) {
+    if (a.quantidade !== b.quantidade) {
+        return b.quantidade - a.quantidade;
+    }
+
+    if (a.subtotal !== b.subtotal) {
+        return a.subtotal - b.subtotal;
+    }
+
+    const ordemA = obterOrdemMercado(a.mercado);
+    const ordemB = obterOrdemMercado(b.mercado);
+
+    if (ordemA !== ordemB) {
+        return ordemA - ordemB;
+    }
+
+    return String(a.mercado).localeCompare(String(b.mercado), "pt-BR");
+}
+
+function escolherMercadoVantajoso(grupos) {
+    if (!Array.isArray(grupos) || grupos.length === 0) {
+        return null;
+    }
+
+    return grupos.slice().sort(compararGruposVantajosos)[0];
+}
+
+function calcularResumoMercadoUnico(lista, mercado, produtosPorId) {
+    const resumo = {
+        mercado: mercado || "Mercado",
+        totalMercado: 0,
+        totalMenoresPrecos: 0,
+        itensComPreco: 0,
+        itensSemPreco: 0,
+        quantidadeComPreco: 0,
+        quantidadeSemPreco: 0,
+        diferencaTotal: null
+    };
+
+    lista.forEach(function (item) {
+        const quantidade = Math.max(Number(item.quantidade) || 1, 1);
+        const produto = produtosPorId.get(Number(item.id_produto));
+        const precoMercado = obterPrecoItemNoMercado(item, produto, mercado);
+        const melhorAnalise = obterAnaliseItem(item, produtosPorId);
+        const melhorPreco = obterValorPreco(melhorAnalise.preco);
+
+        if (precoMercado !== null) {
+            resumo.totalMercado += precoMercado * quantidade;
+            resumo.itensComPreco++;
+            resumo.quantidadeComPreco += quantidade;
+        } else {
+            resumo.itensSemPreco++;
+            resumo.quantidadeSemPreco += quantidade;
+        }
+
+        if (melhorPreco !== null) {
+            resumo.totalMenoresPrecos += melhorPreco * quantidade;
+        }
+    });
+
+    if (resumo.itensSemPreco === 0) {
+        resumo.diferencaTotal = resumo.totalMercado - resumo.totalMenoresPrecos;
+    }
+
+    return resumo;
+}
+
+function obterGrupoVantajosoPelaLista(lista) {
+    const analises = lista
+        .filter(function (item) {
+            return !item.comprado && item.disponibilidade !== false;
+        })
+        .map(function (item) {
+            return {
+                mercado: item.mercado,
+                preco: Number(item.preco) || 0,
+                quantidade: Math.max(Number(item.quantidade) || 1, 1)
+            };
+        });
+
+    return escolherMercadoVantajoso(agruparAnalisesPorMercado(analises));
+}
+
+function atualizarMarcadorMercadoVantajoso(mercado) {
+    const mercadoNormalizado = normalizarTexto(mercado);
+
+    document.querySelectorAll(".mercado-bloco[data-mercado]").forEach(function (bloco) {
+        const ativo = mercadoNormalizado
+            && normalizarTexto(bloco.dataset.mercado) === mercadoNormalizado;
+        const titulo = bloco.querySelector(".mercado-titulo-com-logo");
+        const seloAtual = titulo ? titulo.querySelector(".mercado-vantajoso-selo") : null;
+
+        bloco.classList.toggle("mercado-bloco-vantajoso", Boolean(ativo));
+
+        if (!titulo) {
+            return;
+        }
+
+        if (ativo && !seloAtual) {
+            titulo.insertAdjacentHTML("beforeend", criarSeloMercadoVantajosoHtml());
+        }
+
+        if (!ativo && seloAtual) {
+            seloAtual.remove();
+        }
+    });
+}
+
+function prepararItensPdfMercadoVantajoso(lista, mercado, produtosPorId) {
+    return lista.map(function (item) {
+        const produto = produtosPorId.get(Number(item.id_produto));
+        const precoMercado = obterPrecoItemNoMercado(item, produto, mercado);
+
+        return Object.assign({}, item, {
+            mercado: mercado || item.mercado,
+            preco: precoMercado,
+            precoDisponivelMercadoVantajoso: precoMercado !== null
+        });
+    });
+}
+
 async function executarAcaoLista(url, body) {
+    const headers = window.PrecoHubSecurity
+        ? await window.PrecoHubSecurity.criarHeaders()
+        : {
+            "Accept": "application/json"
+        };
+
     const response = await fetch(url, {
         method: "POST",
         credentials: "include",
-        headers: {
-            "Accept": "application/json"
-        },
+        headers: headers,
         body: new URLSearchParams(body || {})
     });
     const dados = await lerJsonSeguro(response);
@@ -864,10 +1100,10 @@ function ordenarPorMercado(lista) {
 function calcularSubtotalMercado(lista, mercado) {
     return lista
         .filter(function (item) {
-            return item.mercado === mercado && !item.comprado;
+            return item.mercado === mercado && !item.comprado && obterPrecoNumericoItem(item) !== null;
         })
         .reduce(function (total, item) {
-            return total + Number(item.preco) * item.quantidade;
+            return total + obterPrecoNumericoItem(item) * item.quantidade;
         }, 0);
 }
 
@@ -881,6 +1117,8 @@ async function calcularEstrategia(lista, renderId, opcoes) {
     });
 
     if (pendentes.length === 0) {
+        mercadoVantajosoAtual = "";
+        atualizarMarcadorMercadoVantajoso(mercadoVantajosoAtual);
         estrategiaContainer.innerHTML = `
             <p class="mb-0 text-muted">Todos os itens ja foram marcados como comprados.</p>
         `;
@@ -894,6 +1132,7 @@ async function calcularEstrategia(lista, renderId, opcoes) {
     }
 
     let analises;
+    let produtosPorId = new Map();
 
     try {
         const produtos = await buscarProdutosBackend();
@@ -902,67 +1141,93 @@ async function calcularEstrategia(lista, renderId, opcoes) {
             return;
         }
 
-        const produtosPorId = indexarProdutosPorId(produtos);
-        analises = pendentes.map(function (item) {
-            return obterAnaliseItem(item, produtosPorId);
-        });
+        produtosPorId = indexarProdutosPorId(produtos);
+        analises = criarAnalisesLista(pendentes, produtosPorId);
     } catch (erro) {
         console.error(erro);
         analises = pendentes.map(function (item) {
             return {
-                mercado: item.mercado,
-                preco: Number(item.preco) || 0,
+                id: item.id,
+                id_produto: item.id_produto,
+                nome: item.nome,
+                marca: item.marca || "",
+                comprado: Boolean(item.comprado),
+                mercadoOriginal: item.mercado,
+                precoOriginal: Number(item.preco) || 0,
+                mercado: item.disponibilidade !== false ? item.mercado : "",
+                preco: item.disponibilidade !== false ? Number(item.preco) || 0 : null,
                 economia: 0,
-                quantidade: item.quantidade
+                quantidade: Math.max(Number(item.quantidade) || 1, 1)
             };
         });
     }
 
-    const mercadosUsados = [...new Set(
-        analises.map(function (item) {
-            return item.mercado;
-        }).filter(Boolean)
-    )];
+    if (renderId !== estrategiaRenderId) {
+        return;
+    }
 
-    const grupos = mercadosUsados.map(function (mercado) {
-        const itensDoMercado = analises.filter(function (item) {
-            return item.mercado === mercado;
-        });
+    const grupos = agruparAnalisesPorMercado(analises).sort(compararGruposVantajosos);
+    const mercadoVantajoso = escolherMercadoVantajoso(grupos);
 
-        const subtotal = itensDoMercado.reduce(function (soma, item) {
-            return soma + Number(item.preco) * item.quantidade;
-        }, 0);
+    if (!mercadoVantajoso) {
+        mercadoVantajosoAtual = "";
+        atualizarMarcadorMercadoVantajoso(mercadoVantajosoAtual);
+        estrategiaContainer.innerHTML = `
+            <p class="mb-0 text-muted">Nao ha precos disponiveis para calcular a estrategia.</p>
+        `;
+        return;
+    }
 
-        const quantidade = itensDoMercado.reduce(function (soma, item) {
-            return soma + item.quantidade;
-        }, 0);
+    const resumoMercado = mercadoVantajoso
+        ? calcularResumoMercadoUnico(pendentes, mercadoVantajoso.mercado, produtosPorId)
+        : null;
 
-        return {
-            mercado: mercado,
-            quantidade: quantidade,
-            subtotal: subtotal
-        };
-    });
-
-    const economia = analises.reduce(function (total, item) {
-        return total + Number(item.economia) * item.quantidade;
-    }, 0);
+    mercadoVantajosoAtual = mercadoVantajoso ? mercadoVantajoso.mercado : "";
+    atualizarMarcadorMercadoVantajoso(mercadoVantajosoAtual);
 
     estrategiaContainer.innerHTML = `
         <div class="estrategia-box">
-            <p class="mb-2">
-                <strong>Melhor estrategia:</strong> comprar em <strong>${mercadosUsados.length} mercado(s)</strong>.
-            </p>
+            ${mercadoVantajoso ? `
+                <div class="estrategia-destaque">
+                    <img src="${ICONE_MERCADO_VANTAJOSO}" class="estrategia-destaque-icone" alt="" loading="lazy" decoding="async" aria-hidden="true">
+                    <div>
+                        <span>Melhor estrategia</span>
+                        <strong>O melhor mercado para comprar &eacute; ${escaparHtml(mercadoVantajoso.mercado)}</strong>
+                        <small>Ele concentra ${mercadoVantajoso.quantidade} item(ns) com menor pre&ccedil;o na sua lista.</small>
+                    </div>
+                </div>
+            ` : ""}
 
-            <p class="mb-3">
-                <strong>Economia estimada:</strong>
-                <span class="texto-economia">${formatarPreco(economia)}</span>
-            </p>
+            ${resumoMercado ? `
+                <div class="estrategia-comparativo">
+                    <div>
+                        <span>${resumoMercado.itensSemPreco > 0 ? "Total conhecido no mercado indicado" : "Compra no mercado indicado"}</span>
+                        <strong>${formatarPreco(resumoMercado.totalMercado)}</strong>
+                        ${resumoMercado.itensSemPreco > 0 ? `<small>${resumoMercado.itensSemPreco} produto(s) sem pre&ccedil;o cadastrado nesse mercado.</small>` : ""}
+                    </div>
+                    <div>
+                        <span>Menores pre&ccedil;os dispon&iacute;veis</span>
+                        <strong>${formatarPreco(resumoMercado.totalMenoresPrecos)}</strong>
+                    </div>
+                    <div>
+                        <span>Diferen&ccedil;a pela praticidade</span>
+                        <strong class="${resumoMercado.diferencaTotal !== null && resumoMercado.diferencaTotal <= 0 ? "texto-economia" : "texto-atencao"}">
+                            ${resumoMercado.diferencaTotal === null
+                                ? "Nao calculada"
+                                : (resumoMercado.diferencaTotal > 0 ? "+" : "") + formatarPreco(resumoMercado.diferencaTotal)}
+                        </strong>
+                    </div>
+                </div>
+            ` : ""}
 
+            <p class="estrategia-lista-titulo">Distribuicao dos menores precos disponiveis</p>
             <div class="d-flex flex-column gap-2">
                 ${grupos.map(function (grupo) {
+                    const destaque = mercadoVantajoso
+                        && normalizarTexto(grupo.mercado) === normalizarTexto(mercadoVantajoso.mercado);
+
                     return `
-                        <div class="estrategia-item">
+                        <div class="estrategia-item ${destaque ? "estrategia-item-vantajoso" : ""}">
                             <strong>${escaparHtml(grupo.mercado)}</strong> - ${grupo.quantidade} item(ns) - ${formatarPreco(grupo.subtotal)}
                         </div>
                     `;
@@ -1242,8 +1507,12 @@ function adicionarResumoPdf(pdf, estado, lista) {
     const pendentes = lista.reduce(function (soma, item) {
         return item.comprado ? soma : soma + item.quantidade;
     }, 0);
+    const semPreco = lista.reduce(function (soma, item) {
+        return !item.comprado && obterPrecoNumericoItem(item) === null ? soma + item.quantidade : soma;
+    }, 0);
     const total = lista.reduce(function (soma, item) {
-        return item.comprado ? soma : soma + (Number(item.preco) * item.quantidade);
+        const preco = obterPrecoNumericoItem(item);
+        return item.comprado || preco === null ? soma : soma + (preco * item.quantidade);
     }, 0);
     const larguraUtil = estado.larguraPagina - (estado.margem * 2);
 
@@ -1257,7 +1526,7 @@ function adicionarResumoPdf(pdf, estado, lista) {
     pdf.setTextColor("#2563EB");
     pdf.text("Itens", estado.margem + 6, estado.y + 2);
     pdf.text("Pendentes", estado.margem + 58, estado.y + 2);
-    pdf.text("Total estimado", estado.margem + 120, estado.y + 2);
+    pdf.text(semPreco > 0 ? "Total conhecido" : "Total estimado", estado.margem + 120, estado.y + 2);
 
     pdf.setFont("helvetica", "normal");
     pdf.setTextColor("#1E293B");
@@ -1266,14 +1535,28 @@ function adicionarResumoPdf(pdf, estado, lista) {
     pdf.text(formatarPreco(total), estado.margem + 120, estado.y + 10);
 
     estado.y += 28;
+
+    if (semPreco > 0) {
+        escreverTextoPdf(pdf, estado, String(semPreco) + " item(ns) sem preco cadastrado neste mercado.", estado.margem, larguraUtil, {
+            tamanho: 8.5,
+            cor: "#B45309",
+            alturaLinha: 4
+        });
+        estado.y += 2;
+    }
 }
 
-function adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf) {
+function adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf, listaSubtotal) {
     const larguraUtil = estado.larguraPagina - (estado.margem * 2);
     const tema = obterTemaMercadoPdf(mercado);
     const alturaCabecalho = 18;
     const tamanhoLogo = 12;
-    const subtotal = "Subtotal: " + formatarPreco(calcularSubtotalMercado(listaAtualPdf, mercado));
+    const listaCalculo = Array.isArray(listaSubtotal) ? listaSubtotal : listaAtualPdf;
+    const temItemSemPreco = listaCalculo.some(function (item) {
+        return item.mercado === mercado && !item.comprado && obterPrecoNumericoItem(item) === null;
+    });
+    const subtotal = (temItemSemPreco ? "Subtotal conhecido: " : "Subtotal: ")
+        + formatarPreco(calcularSubtotalMercado(listaCalculo, mercado));
 
     adicionarPaginaSeNecessario(pdf, estado, alturaCabecalho + 7);
 
@@ -1309,7 +1592,7 @@ function adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf) {
 
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(9);
-    const larguraSubtotal = Math.min(64, pdf.getTextWidth(subtotal) + 9);
+    const larguraSubtotal = Math.min(82, pdf.getTextWidth(subtotal) + 9);
     const xSubtotal = estado.larguraPagina - estado.margem - 5 - larguraSubtotal;
     const ySubtotal = topo + 4.7;
 
@@ -1344,9 +1627,12 @@ function adicionarItemPdf(pdf, estado, item, tema) {
     const larguraUtil = estado.larguraPagina - (estado.margem * 2);
     const status = item.comprado ? "[x]" : "[ ]";
     const nome = status + " " + item.nome + (item.marca ? " - " + item.marca : "");
-    const detalhe = "Qtd: x" + item.quantidade
-        + " | Unit.: " + formatarPreco(item.preco)
-        + " | Total: " + formatarPreco(Number(item.preco) * item.quantidade);
+    const preco = obterPrecoNumericoItem(item);
+    const detalhe = preco === null
+        ? "Qtd: x" + item.quantidade + " | Preco nao cadastrado neste mercado"
+        : "Qtd: x" + item.quantidade
+            + " | Unit.: " + formatarPreco(preco)
+            + " | Total: " + formatarPreco(preco * item.quantidade);
 
     adicionarPaginaSeNecessario(pdf, estado, 18);
     escreverTextoPdf(pdf, estado, nome, estado.margem, larguraUtil, {
@@ -1356,7 +1642,7 @@ function adicionarItemPdf(pdf, estado, item, tema) {
     });
     escreverTextoPdf(pdf, estado, detalhe, estado.margem, larguraUtil, {
         tamanho: 9,
-        cor: "#64748B",
+        cor: preco === null ? "#B45309" : "#64748B",
         alturaLinha: 4.5
     });
 
@@ -1370,7 +1656,36 @@ function adicionarItemPdf(pdf, estado, item, tema) {
     estado.y += 5;
 }
 
-function gerarPdfChecklistDireto(logosMercadosPdf) {
+async function prepararDadosPdfMercadoVantajoso() {
+    let produtosPorId = new Map();
+
+    try {
+        const produtos = await buscarProdutosBackend();
+        produtosPorId = indexarProdutosPorId(produtos);
+    } catch (erro) {
+        console.error(erro);
+    }
+
+    const itensPendentes = listaAtualPdf.filter(function (item) {
+        return !item.comprado;
+    });
+    const listaReferencia = itensPendentes.length ? itensPendentes : listaAtualPdf;
+    const analises = criarAnalisesLista(listaReferencia, produtosPorId);
+    const grupoVantajoso = escolherMercadoVantajoso(agruparAnalisesPorMercado(analises));
+    const mercado = grupoVantajoso
+        ? grupoVantajoso.mercado
+        : (listaAtualPdf[0] && listaAtualPdf[0].mercado ? listaAtualPdf[0].mercado : "Mercado");
+    const itensPdf = prepararItensPdfMercadoVantajoso(listaAtualPdf, mercado, produtosPorId);
+
+    return {
+        mercado: mercado,
+        grupo: grupoVantajoso,
+        resumo: calcularResumoMercadoUnico(listaReferencia, mercado, produtosPorId),
+        itens: itensPdf
+    };
+}
+
+function gerarPdfChecklistDireto(logosMercadosPdf, dadosMercadoVantajoso) {
     const pdf = new window.jspdf.jsPDF("p", "mm", "a4");
     const data = new Date().toLocaleDateString("pt-BR");
     const estado = {
@@ -1378,10 +1693,16 @@ function gerarPdfChecklistDireto(logosMercadosPdf) {
         larguraPagina: pdf.internal.pageSize.getWidth(),
         y: 18
     };
-    const listaOrdenada = ordenarPorMercado(listaAtualPdf);
-    const mercados = [...new Set(listaOrdenada.map(function (item) {
-        return item.mercado;
-    }).filter(Boolean))];
+    const dadosPdf = dadosMercadoVantajoso || {};
+    const itensPdf = Array.isArray(dadosPdf.itens) && dadosPdf.itens.length
+        ? dadosPdf.itens
+        : listaAtualPdf;
+    const mercadoEscolhido = dadosPdf.mercado
+        || (itensPdf[0] && itensPdf[0].mercado)
+        || "Mercado";
+    const listaOrdenada = itensPdf.slice().sort(function (a, b) {
+        return a.nome.localeCompare(b.nome, "pt-BR");
+    });
 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(18);
@@ -1394,18 +1715,18 @@ function gerarPdfChecklistDireto(logosMercadosPdf) {
     pdf.setTextColor("#64748B");
     pdf.text("Checklist de compras - gerado em " + data, estado.margem, estado.y);
 
+    estado.y += 6;
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor("#1E293B");
+    pdf.text("Mercado indicado: " + mercadoEscolhido, estado.margem, estado.y);
+
     estado.y += 12;
-    adicionarResumoPdf(pdf, estado, listaAtualPdf);
+    adicionarResumoPdf(pdf, estado, itensPdf);
 
-    mercados.forEach(function (mercado) {
-        const itensMercado = listaOrdenada.filter(function (item) {
-            return item.mercado === mercado;
-        });
-        const tema = adicionarCabecalhoMercadoPdf(pdf, estado, mercado, logosMercadosPdf);
+    const tema = adicionarCabecalhoMercadoPdf(pdf, estado, mercadoEscolhido, logosMercadosPdf, itensPdf);
 
-        itensMercado.forEach(function (item) {
-            adicionarItemPdf(pdf, estado, item, tema);
-        });
+    listaOrdenada.forEach(function (item) {
+        adicionarItemPdf(pdf, estado, item, tema);
     });
 
     return pdf;
@@ -1430,8 +1751,13 @@ async function baixarPdfChecklist() {
     }
 
     try {
-        const logosMercadosPdf = await carregarLogosMercadosPdf();
-        const pdf = gerarPdfChecklistDireto(logosMercadosPdf);
+        const resultado = await Promise.all([
+            carregarLogosMercadosPdf(),
+            prepararDadosPdfMercadoVantajoso()
+        ]);
+        const logosMercadosPdf = resultado[0];
+        const dadosMercadoVantajoso = resultado[1];
+        const pdf = gerarPdfChecklistDireto(logosMercadosPdf, dadosMercadoVantajoso);
         pdf.save(nomeArquivoChecklistPdf());
     } catch (erro) {
         console.error(erro);
@@ -1489,6 +1815,8 @@ async function renderizarLista(opcoes) {
 
     const listaOrdenada = ordenarPorMercado(listaOriginal);
     listaAtualPdf = listaOriginal;
+    const grupoVantajosoInicial = obterGrupoVantajosoPelaLista(listaOriginal);
+    mercadoVantajosoAtual = grupoVantajosoInicial ? grupoVantajosoInicial.mercado : "";
     const totalQuantidade = listaOriginal.reduce(function (soma, item) {
         return soma + item.quantidade;
     }, 0);
@@ -1500,6 +1828,7 @@ async function renderizarLista(opcoes) {
         listaAtualPdf = [];
         listaContainer.innerHTML = "";
         listaVazia.classList.remove("d-none");
+        mercadoVantajosoAtual = "";
         totalPendentes.textContent = "0";
         totalPreco.textContent = "R$ 0,00";
         if (btnBaixarPdf) {
@@ -1540,11 +1869,12 @@ async function renderizarLista(opcoes) {
 
         if (mostrarTituloMercado) {
             const subtotalMercado = calcularSubtotalMercado(listaOriginal, item.mercado);
+            const mercadoDestacado = normalizarTexto(item.mercado) === normalizarTexto(mercadoVantajosoAtual);
 
             blocoMercado = `
-                <div class="mercado-bloco mt-4 mb-2">
+                <div class="mercado-bloco ${mercadoDestacado ? "mercado-bloco-vantajoso" : ""} mt-4 mb-2" data-mercado="${escaparHtml(item.mercado)}">
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h5 class="text-marrom fw-bold mb-0">${renderizarTituloMercadoComLogo(item.mercado)}</h5>
+                        <h5 class="text-marrom fw-bold mb-0">${renderizarTituloMercadoComLogo(item.mercado, mercadoDestacado)}</h5>
                         <span class="badge-subtotal" data-mercado="${escaparHtml(item.mercado)}">
                             Subtotal: ${formatarPreco(subtotalMercado)}
                         </span>

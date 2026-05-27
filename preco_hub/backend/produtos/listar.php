@@ -32,7 +32,7 @@ $sql = "
         ON mp.fk_produto_id_produto = p.id_produto
     LEFT JOIN mercado m
         ON m.id_mercado = mp.fk_mercado_id_mercado
-    ORDER BY p.nome_produto ASC, mp.preco_produto_mercado ASC
+    ORDER BY p.nome_produto ASC, mp.disponibilidade_produto DESC, mp.preco_produto_mercado ASC
 ";
 
 $stmt = $pdo->query($sql);

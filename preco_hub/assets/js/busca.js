@@ -110,12 +110,16 @@ async function adicionarNaLista(idProduto, nomeProduto) {
     }
 
     try {
+        const headers = window.PrecoHubSecurity
+            ? await window.PrecoHubSecurity.criarHeaders()
+            : {
+                "Accept": "application/json"
+            };
+
         const response = await fetch(API_ADICIONAR_LISTA, {
             method: "POST",
             credentials: "include",
-            headers: {
-                "Accept": "application/json"
-            },
+            headers: headers,
             body: new URLSearchParams({ id_produto: idProduto })
         });
         const data = await response.json();
@@ -136,13 +140,19 @@ async function adicionarNaLista(idProduto, nomeProduto) {
 }
 
 function obterMelhorPreco(precos) {
-    const precosValidos = normalizarPrecos(precos);
+    const precosValidos = normalizarPrecos(precos).filter(function (preco) {
+        return preco.disponibilidade;
+    });
     if (precosValidos.length === 0) return null;
     return precosValidos.reduce((a, b) => a.preco < b.preco ? a : b);
 }
 
 function calcularEconomia(precos) {
-    const valores = normalizarPrecos(precos).map(p => p.preco);
+    const valores = normalizarPrecos(precos)
+        .filter(function (preco) {
+            return preco.disponibilidade;
+        })
+        .map(p => p.preco);
     if (valores.length < 2) return 0;
     const precoMax = Math.max(...valores);
     const precoMin = Math.min(...valores);
@@ -167,7 +177,7 @@ function normalizarPrecos(precos) {
                 return {
                     mercado: preco.mercado || "",
                     preco: obterValorPreco(preco),
-                    disponibilidade: preco.disponibilidade
+                    disponibilidade: preco.disponibilidade !== false
                 };
             }
 
@@ -249,8 +259,9 @@ function exibirResultados(produtos) {
 
         let htmlPrecos = "";
         precos.forEach(function (p) {
-            const classes = p.mercado === melhorPreco.mercado ? "price-item-melhor" : "";
-            const badge = p.mercado === melhorPreco.mercado ? '<span class="badge bg-success ms-2">Melhor preço</span>' : "";
+            const melhor = p.disponibilidade && p.mercado === melhorPreco.mercado;
+            const classes = melhor ? "price-item-melhor" : "";
+            const badge = melhor ? '<span class="badge bg-success ms-2">Melhor preço</span>' : "";
             htmlPrecos += `
                 <div class="price-item ${classes} d-flex justify-content-between align-items-center mb-2">
                     <div>

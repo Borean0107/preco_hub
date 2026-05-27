@@ -21,7 +21,8 @@ $sql = "
         lp.quantidade,
         lp.comprado,
         m.nome_mercado,
-        mp.preco_produto_mercado
+        mp.preco_produto_mercado,
+        mp.disponibilidade_produto
     FROM lista_produto lp
     INNER JOIN produto p
         ON p.id_produto = lp.fk_produto_id_produto
@@ -36,7 +37,14 @@ $sql = "
           SELECT mp2.fk_mercado_id_mercado
           FROM mercado_produto mp2
           WHERE mp2.fk_produto_id_produto = p.id_produto
-          ORDER BY mp2.preco_produto_mercado ASC, mp2.fk_mercado_id_mercado ASC
+          ORDER BY
+              mp2.disponibilidade_produto DESC,
+              CASE
+                  WHEN mp2.disponibilidade_produto = 1 THEN mp2.preco_produto_mercado
+                  ELSE 999999999
+              END ASC,
+              mp2.preco_produto_mercado ASC,
+              mp2.fk_mercado_id_mercado ASC
           LIMIT 1
       )
     ORDER BY p.nome_produto
@@ -56,7 +64,8 @@ $data = array_map(function ($item) {
         "quantidade" => (int) $item["quantidade"],
         "comprado" => (bool) $item["comprado"],
         "mercado" => $item["nome_mercado"],
-        "preco" => (float) $item["preco_produto_mercado"]
+        "preco" => (float) $item["preco_produto_mercado"],
+        "disponibilidade" => (bool) $item["disponibilidade_produto"]
     ];
 }, $itens);
 

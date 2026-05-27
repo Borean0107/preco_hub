@@ -152,6 +152,16 @@ async function lerJsonSeguro(response) {
     return JSON.parse(texto.slice(inicioJson));
 }
 
+async function criarHeadersMutacaoAdmin(headers) {
+    if (window.PrecoHubSecurity) {
+        return window.PrecoHubSecurity.criarHeaders(headers);
+    }
+
+    return Object.assign({
+        "Accept": "application/json"
+    }, headers || {});
+}
+
 function resetarPreview() {
     if (previewImagem) {
         previewImagem.src = "";
@@ -482,11 +492,10 @@ async function alternarDestaqueProduto(idProduto, destacar, botao) {
     }
 
     try {
+        const headers = await criarHeadersMutacaoAdmin();
         const response = await fetch(API_DESTAQUE_PRODUTO, {
             method: "POST",
-            headers: {
-                "Accept": "application/json"
-            },
+            headers: headers,
             body: new URLSearchParams({
                 id_produto: idProduto,
                 destaque: destacar ? "1" : "0"
@@ -605,11 +614,10 @@ function ativarBotoesRemover() {
 
 async function removerProduto(idProduto) {
     try {
+        const headers = await criarHeadersMutacaoAdmin();
         const response = await fetch("backend/produtos/remover.php", {
             method: "POST",
-            headers: {
-                "Accept": "application/json"
-            },
+            headers: headers,
             body: new URLSearchParams({ id_produto: idProduto })
         });
 
@@ -642,11 +650,10 @@ async function removerTodosProdutos() {
     }
 
     try {
+        const headers = await criarHeadersMutacaoAdmin();
         const response = await fetch(API_REMOVER_TODOS_PRODUTOS, {
             method: "POST",
-            headers: {
-                "Accept": "application/json"
-            }
+            headers: headers
         });
 
         const data = await lerJsonSeguro(response);
@@ -675,8 +682,10 @@ async function salvarProduto() {
     const formData = new FormData(formAdicionarProduto);
 
     try {
+        const headers = await criarHeadersMutacaoAdmin();
         const response = await fetch(API_SALVAR_PRODUTO, {
             method: "POST",
+            headers: headers,
             body: formData
         });
 

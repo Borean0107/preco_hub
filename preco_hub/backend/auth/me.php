@@ -3,6 +3,7 @@
 require_once __DIR__ . "/../config/session.php";
 require_once __DIR__ . "/../config/db.php";
 require_once __DIR__ . "/../helpers/response.php";
+require_once __DIR__ . "/../helpers/csrf.php";
 
 if (!isset($_SESSION["usuario_id"])) {
     jsonResponse(false, "Usuario nao autenticado.", null, 401);
@@ -37,5 +38,6 @@ jsonResponse(true, "Usuario autenticado.", [
     "nome" => $usuario["nome_usuario"],
     "email" => $usuario["email_usuario"],
     "data_criacao" => $usuario["data_criacao_usuario"],
-    "total_itens_lista" => $totalItensLista
+    "total_itens_lista" => $totalItensLista,
+    "csrf_token" => obterCsrfToken()
 ]);

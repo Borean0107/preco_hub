@@ -430,12 +430,16 @@
         mensagem.textContent = "Salvando...";
 
         try {
+            var headers = window.PrecoHubSecurity
+                ? await window.PrecoHubSecurity.criarHeaders()
+                : {
+                    "Accept": "application/json"
+                };
+
             var response = await fetch(API_TROCAR_SENHA, {
                 method: "POST",
                 credentials: "include",
-                headers: {
-                    "Accept": "application/json"
-                },
+                headers: headers,
                 body: new URLSearchParams({
                     senha_atual: senhaAtual.value,
                     nova_senha: novaSenha.value
@@ -457,9 +461,16 @@
 
     async function sairDaConta() {
         try {
+            var headers = window.PrecoHubSecurity
+                ? await window.PrecoHubSecurity.criarHeaders()
+                : {
+                    "Accept": "application/json"
+                };
+
             await fetch("backend/auth/logout.php", {
                 method: "POST",
-                credentials: "include"
+                credentials: "include",
+                headers: headers
             });
         } catch (error) {
             console.error(error);
