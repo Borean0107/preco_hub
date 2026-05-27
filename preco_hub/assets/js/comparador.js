@@ -612,6 +612,13 @@ function ajustarAreaGraficoPrecos(totalPontos) {
     }
 
     const larguraVisivel = area.parentElement ? area.parentElement.clientWidth : 0;
+    const telaPequena = window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches;
+
+    if (telaPequena) {
+        area.style.width = "100%";
+        return;
+    }
+
     area.style.width = Math.max(larguraVisivel, 760, totalPontos * 170) + "px";
 }
 
@@ -629,6 +636,133 @@ function gerarCabecalhoTabela(mercados) {
         }).join("")}
         <th>Melhor Pre&ccedil;o</th>
         <th>Economia</th>
+    `;
+}
+
+function criarCelulaComparacao(rotulo, conteudo, classes) {
+    const classeFinal = classes ? ` class="${classes}"` : "";
+
+    return `<td data-label="${escaparHtml(rotulo)}"${classeFinal}>${conteudo}</td>`;
+}
+
+function obterContainerComparacaoMobile() {
+    const tabelaScroll = document.querySelector(".comparador-tabela-scroll");
+    let container = document.getElementById("comparadorMobileLista");
+
+    if (!tabelaScroll) {
+        return null;
+    }
+
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "comparadorMobileLista";
+        container.className = "comparador-mobile-lista";
+        tabelaScroll.insertAdjacentElement("afterend", container);
+    }
+
+    return container;
+}
+
+function renderizarPrecoMercadoMobile(mercado, preco, melhorPreco) {
+    const destaque = melhorPreco && preco !== null && Number(preco) === Number(melhorPreco.preco);
+
+    return `
+        <div class="comparador-mobile-preco ${destaque ? "is-melhor" : ""}">
+            <span>${escaparHtml(mercado)}</span>
+            <strong>${preco !== null ? formatarPreco(preco) : "-"}</strong>
+        </div>
+    `;
+}
+
+function renderizarCardComparacaoMobile(produto, mercados) {
+    const precos = normalizarPrecos(produto.precos);
+    const melhorPreco = obterMelhorPreco(precos);
+
+    if (!melhorPreco) {
+        return `
+            <article class="comparador-mobile-card">
+                <div class="comparador-mobile-produto">
+                    ${renderizarProdutoComMarca(produto)}
+                </div>
+                <p class="comparador-mobile-vazio mb-0">Sem precos cadastrados.</p>
+            </article>
+        `;
+    }
+
+    const economia = calcularEconomia(precos);
+    const precosMercados = mercados.map(function (mercado) {
+        return renderizarPrecoMercadoMobile(mercado, obterPrecoMercado(precos, mercado), melhorPreco);
+    }).join("");
+
+    return `
+        <article class="comparador-mobile-card">
+            <div class="comparador-mobile-topo">
+                <div class="comparador-mobile-produto">
+                    ${renderizarProdutoComMarca(produto)}
+                </div>
+
+                <div class="comparador-mobile-melhor">
+                    <span>Melhor preco</span>
+                    <strong>${formatarPreco(melhorPreco.preco)}</strong>
+                    <small>${escaparHtml(melhorPreco.mercado)}</small>
+                </div>
+            </div>
+
+            <div class="comparador-mobile-resumo">
+                <span>Economia</span>
+                <strong>${formatarPreco(economia)}</strong>
+            </div>
+
+            <details class="comparador-mobile-detalhes">
+                <summary>Ver precos nos mercados</summary>
+                <div class="comparador-mobile-precos">
+                    ${precosMercados}
+                </div>
+            </details>
+        </article>
+    `;
+}
+
+function gerarComparacaoMobile(mercados) {
+    const container = obterContainerComparacaoMobile();
+    const limiteInicial = 5;
+
+    if (!container) {
+        return;
+    }
+
+    if (produtosGlobal.length === 0) {
+        container.innerHTML = '<p class="comparador-mobile-vazio">Nenhum produto cadastrado.</p>';
+        return;
+    }
+
+    if (produtosGlobal.length <= limiteInicial) {
+        container.innerHTML = produtosGlobal.map(function (produto) {
+            return renderizarCardComparacaoMobile(produto, mercados);
+        }).join("");
+        return;
+    }
+
+    const produtosIniciais = produtosGlobal.slice(0, limiteInicial);
+    const produtosExtras = produtosGlobal.slice(limiteInicial);
+
+    container.innerHTML = `
+        <div class="comparador-mobile-contador">
+            Mostrando ${limiteInicial} de ${produtosGlobal.length} produtos
+        </div>
+
+        ${produtosIniciais.map(function (produto) {
+            return renderizarCardComparacaoMobile(produto, mercados);
+        }).join("")}
+
+        <details class="comparador-mobile-mais">
+            <summary>Ver mais ${produtosExtras.length} produto(s)</summary>
+            <div class="comparador-mobile-mais-lista">
+                ${produtosExtras.map(function (produto) {
+                    return renderizarCardComparacaoMobile(produto, mercados);
+                }).join("")}
+            </div>
+        </details>
     `;
 }
 
@@ -849,7 +983,8 @@ function gerarTabela() {
     corpo.innerHTML = "";
 
     if (produtosGlobal.length === 0) {
-        corpo.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Nenhum produto cadastrado.</td></tr>';
+        corpo.innerHTML = '<tr><td data-label="Aviso" colspan="3" class="text-center text-muted">Nenhum produto cadastrado.</td></tr>';
+        gerarComparacaoMobile(mercados);
         return;
     }
 
@@ -860,8 +995,8 @@ function gerarTabela() {
         if (!melhorPreco) {
             const linhaSemPreco = document.createElement("tr");
             linhaSemPreco.innerHTML = `
-                <td class="fw-600">${renderizarProdutoComMarca(produto)}</td>
-                <td colspan="${mercados.length + 2}" class="text-center text-muted">Sem precos cadastrados.</td>
+                ${criarCelulaComparacao("Produto", renderizarProdutoComMarca(produto), "fw-600 comparador-produto-celula")}
+                <td data-label="Status" colspan="${mercados.length + 2}" class="text-center text-muted">Sem precos cadastrados.</td>
             `;
             corpo.appendChild(linhaSemPreco);
             return;
@@ -872,27 +1007,29 @@ function gerarTabela() {
             const precoMercado = obterPrecoMercado(precos, mercado);
             const destaque = precoMercado !== null && precoMercado === melhorPreco.preco;
 
-            return `
-                <td ${destaque ? 'class="bg-success bg-opacity-10 fw-bold"' : ""}>
-                    ${precoMercado !== null ? formatarPreco(precoMercado) : "-"}
-                </td>
-            `;
+            return criarCelulaComparacao(
+                mercado,
+                precoMercado !== null ? formatarPreco(precoMercado) : "-",
+                destaque ? "bg-success bg-opacity-10 fw-bold comparador-preco-destaque" : ""
+            );
         }).join("");
 
         const linha = document.createElement("tr");
         linha.innerHTML = `
-            <td class="fw-600">${renderizarProdutoComMarca(produto)}</td>
+            ${criarCelulaComparacao("Produto", renderizarProdutoComMarca(produto), "fw-600 comparador-produto-celula")}
             ${colunasMercados}
-            <td>
+            <td data-label="Melhor preco">
                 <span class="badge bg-success">${formatarPreco(melhorPreco.preco)}</span>
                 <small class="d-block text-muted">${escaparHtml(melhorPreco.mercado)}</small>
             </td>
-            <td>
+            <td data-label="Economia">
                 <span class="badge badge-economia">${formatarPreco(economia)}</span>
             </td>
         `;
         corpo.appendChild(linha);
     });
+
+    gerarComparacaoMobile(mercados);
 }
 
 function gerarGraficos() {

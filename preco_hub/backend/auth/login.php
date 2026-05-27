@@ -24,6 +24,8 @@ if (!$usuario || !password_verify($senha, $usuario["senha_usuario"])) {
     jsonResponse(false, "Email ou senha inválidos", null, 401);
 }
 
+session_regenerate_id(true);
+
 $_SESSION["usuario_id"] = $usuario["id_usuario"];
 $_SESSION["usuario_nome"] = $usuario["nome_usuario"];
 $_SESSION["usuario_email"] = $usuario["email_usuario"];

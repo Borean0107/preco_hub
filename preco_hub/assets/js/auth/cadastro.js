@@ -54,7 +54,7 @@ function animarEntradaCadastro() {
         card.querySelector("label[for='email']"),
         card.querySelector("#email"),
         card.querySelector("label[for='senha']"),
-        card.querySelector("#senha"),
+        card.querySelector("#grupoSenha") || card.querySelector("#senha"),
         card.querySelector("label[for='confirmarSenha']"),
         card.querySelector("#confirmarSenha"),
         card.querySelector(".btn-login"),
@@ -156,7 +156,43 @@ function navegarComTransicao(destino) {
     window.location.href = destino;
 }
 
+function configurarTogglesSenha() {
+    const botoes = Array.from(document.querySelectorAll("[data-password-toggle]"));
+
+    botoes.forEach(function (botao) {
+        const campo = document.getElementById(botao.dataset.passwordToggle || "");
+
+        if (!campo) {
+            return;
+        }
+
+        botao.addEventListener("click", function () {
+            const vaiMostrar = campo.type === "password";
+            const inicio = campo.selectionStart;
+            const fim = campo.selectionEnd;
+
+            campo.type = vaiMostrar ? "text" : "password";
+            botao.textContent = vaiMostrar ? "Ocultar" : "Mostrar";
+            botao.setAttribute("aria-label", vaiMostrar ? "Ocultar senha" : "Mostrar senha");
+            botao.setAttribute("aria-pressed", vaiMostrar ? "true" : "false");
+
+            try {
+                campo.focus({ preventScroll: true });
+            } catch (error) {
+                campo.focus();
+            }
+
+            if (typeof inicio === "number" && typeof fim === "number") {
+                try {
+                    campo.setSelectionRange(inicio, fim);
+                } catch (error) {}
+            }
+        });
+    });
+}
+
 animarEntradaCadastro();
+configurarTogglesSenha();
 
 if (registerForm) {
     registerForm.addEventListener("submit", function (event) {

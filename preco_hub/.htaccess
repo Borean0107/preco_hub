@@ -1,0 +1,22 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteRule ^storage(?:/|$) - [F,L]
+    RewriteRule ^backend/(?:config|middleware|helpers)(?:/|$) - [F,L]
+
+    RewriteRule ^(home|comparador|lista|guia)\.html$ backend/routes/guarded-page.php?access=user&page=$1 [L,QSA]
+    RewriteRule ^(adicionar-produto|importar|visualizador)\.html$ backend/routes/guarded-page.php?access=admin&page=$1 [L,QSA]
+</IfModule>
+
+<FilesMatch "(^\.|\.sql$|\.env$|\.ini$|\.log$|composer\.(json|lock)$|package(-lock)?\.json$)">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>

@@ -199,6 +199,22 @@
         buscaRapidaTimeout = window.setTimeout(renderizarResultados, 160);
     }
 
+    function animarEntradaInterface(elemento, opcoes) {
+        if (window.PrecoHubUIMotion && typeof window.PrecoHubUIMotion.enter === "function") {
+            return window.PrecoHubUIMotion.enter(elemento, opcoes);
+        }
+
+        return Promise.resolve();
+    }
+
+    function animarSaidaInterface(elemento, opcoes) {
+        if (window.PrecoHubUIMotion && typeof window.PrecoHubUIMotion.leave === "function") {
+            return window.PrecoHubUIMotion.leave(elemento, opcoes);
+        }
+
+        return Promise.resolve();
+    }
+
     async function adicionarNaLista(botao) {
         const idProduto = botao.dataset.id || "";
         const nome = botao.dataset.nome || "";
@@ -259,24 +275,48 @@
             return;
         }
 
+        painel.dataset.buscaAberta = "1";
         painel.classList.remove("d-none");
+        painel.setAttribute("aria-hidden", "false");
         botao.setAttribute("aria-expanded", "true");
+
+        animarEntradaInterface(painel, {
+            distancia: 8,
+            escala: 0.985,
+            duracao: 185
+        });
+
         window.setTimeout(function () {
-            campo.focus();
-        }, 0);
+            if (painel.dataset.buscaAberta === "1") {
+                campo.focus();
+            }
+        }, 80);
     }
 
     function fecharPesquisa() {
         const botao = document.getElementById("buscaRapidaBotao");
         const painel = document.getElementById("buscaRapidaPainel");
 
-        if (painel) {
-            painel.classList.add("d-none");
-        }
-
         if (botao) {
             botao.setAttribute("aria-expanded", "false");
         }
+
+        if (!painel || painel.classList.contains("d-none")) {
+            return;
+        }
+
+        painel.dataset.buscaAberta = "0";
+        painel.setAttribute("aria-hidden", "true");
+
+        animarSaidaInterface(painel, {
+            distancia: -6,
+            escala: 0.985,
+            duracao: 145
+        }).then(function () {
+            if (painel.dataset.buscaAberta !== "1") {
+                painel.classList.add("d-none");
+            }
+        });
     }
 
     function alternarPesquisa() {
@@ -313,9 +353,10 @@
                 aria-expanded="false"
                 aria-controls="buscaRapidaPainel">
                 <img src="assets/img/icons/lupa.png" alt="" class="busca-rapida-icone" aria-hidden="true">
+                <span class="busca-rapida-label">Pesquisar produtos</span>
             </button>
 
-            <div class="busca-rapida-painel d-none" id="buscaRapidaPainel">
+            <div class="busca-rapida-painel d-none" id="buscaRapidaPainel" aria-hidden="true">
                 <div class="busca-rapida-topo">
                     <strong>Pesquisar produtos</strong>
                     <button type="button" id="buscaRapidaFechar" aria-label="Fechar pesquisa">&times;</button>

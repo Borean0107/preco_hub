@@ -386,30 +386,20 @@ async function alterarQuantidade(id, acao, elementoOrigem) {
 }
 
 async function marcarComprado(id, checked, elementoOrigem) {
-    const itemAnimado = iniciarAnimacaoItemLista(
-        elementoOrigem,
-        checked ? "lista-item-marcando" : "lista-item-desmarcando",
-        "lista-controle-pulso"
-    );
-    const animacaoMinima = aguardarAnimacaoLista(260);
-
     try {
         await executarAcaoLista(API_LISTA_MARCAR, {
             id_lista_produto: id,
             comprado: checked ? 1 : 0
         });
-        await animacaoMinima;
         atualizarCompradoLocal(id, checked);
         atualizarItemCompradoNaTela(id, checked);
         atualizarResumoListaNaTela();
         atualizarEstrategiaListaNaTela();
-        limparAnimacaoItemLista(itemAnimado, elementoOrigem, "lista-controle-pulso");
     } catch (erro) {
         if (elementoOrigem) {
             elementoOrigem.checked = !checked;
         }
 
-        limparAnimacaoItemLista(itemAnimado, elementoOrigem, "lista-controle-pulso");
         throw erro;
     }
 }
@@ -923,8 +913,7 @@ function ativarEventos() {
 }
 
 function bibliotecasPdfDisponiveis() {
-    return typeof html2canvas === "function"
-        && window.jspdf
+    return window.jspdf
         && typeof window.jspdf.jsPDF === "function";
 }
 
@@ -1020,11 +1009,150 @@ function adicionarCanvasAoPdf(pdf, canvas) {
     }
 }
 
-async function baixarPdfChecklist() {
+function adicionarPaginaSeNecessario(pdf, estado, alturaNecessaria) {
+    const alturaPagina = pdf.internal.pageSize.getHeight();
+
+    if (estado.y + alturaNecessaria <= alturaPagina - estado.margem) {
+        return;
+    }
+
+    pdf.addPage();
+    estado.y = estado.margem;
+}
+
+function escreverTextoPdf(pdf, estado, texto, x, largura, opcoes) {
+    const configuracao = opcoes || {};
+    const tamanhoFonte = configuracao.tamanho || 10;
+    const alturaLinha = configuracao.alturaLinha || 5;
+    const linhas = pdf.splitTextToSize(String(texto || ""), largura);
+
+    adicionarPaginaSeNecessario(pdf, estado, Math.max(linhas.length * alturaLinha, alturaLinha));
+
+    pdf.setFont("helvetica", configuracao.estilo || "normal");
+    pdf.setFontSize(tamanhoFonte);
+    pdf.setTextColor(configuracao.cor || "#1E293B");
+    pdf.text(linhas, x, estado.y);
+
+    estado.y += Math.max(linhas.length * alturaLinha, alturaLinha);
+}
+
+function adicionarResumoPdf(pdf, estado, lista) {
+    const totalItens = lista.reduce(function (soma, item) {
+        return soma + item.quantidade;
+    }, 0);
+    const pendentes = lista.reduce(function (soma, item) {
+        return item.comprado ? soma : soma + item.quantidade;
+    }, 0);
+    const total = lista.reduce(function (soma, item) {
+        return item.comprado ? soma : soma + (Number(item.preco) * item.quantidade);
+    }, 0);
+    const larguraUtil = estado.larguraPagina - (estado.margem * 2);
+
+    adicionarPaginaSeNecessario(pdf, estado, 24);
+    pdf.setFillColor(239, 246, 255);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.roundedRect(estado.margem, estado.y - 5, larguraUtil, 22, 3, 3, "FD");
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(10);
+    pdf.setTextColor("#2563EB");
+    pdf.text("Itens", estado.margem + 6, estado.y + 2);
+    pdf.text("Pendentes", estado.margem + 58, estado.y + 2);
+    pdf.text("Total estimado", estado.margem + 120, estado.y + 2);
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setTextColor("#1E293B");
+    pdf.text(String(totalItens), estado.margem + 6, estado.y + 10);
+    pdf.text(String(pendentes), estado.margem + 58, estado.y + 10);
+    pdf.text(formatarPreco(total), estado.margem + 120, estado.y + 10);
+
+    estado.y += 28;
+}
+
+function adicionarItemPdf(pdf, estado, item) {
+    const larguraUtil = estado.larguraPagina - (estado.margem * 2);
+    const status = item.comprado ? "[x]" : "[ ]";
+    const nome = status + " " + item.nome + (item.marca ? " - " + item.marca : "");
+    const detalhe = "Qtd: x" + item.quantidade
+        + " | Unit.: " + formatarPreco(item.preco)
+        + " | Total: " + formatarPreco(Number(item.preco) * item.quantidade);
+
+    adicionarPaginaSeNecessario(pdf, estado, 18);
+    escreverTextoPdf(pdf, estado, nome, estado.margem, larguraUtil, {
+        tamanho: 10.5,
+        estilo: "bold",
+        alturaLinha: 5
+    });
+    escreverTextoPdf(pdf, estado, detalhe, estado.margem, larguraUtil, {
+        tamanho: 9,
+        cor: "#64748B",
+        alturaLinha: 4.5
+    });
+
+    pdf.setDrawColor(226, 232, 240);
+    pdf.line(estado.margem, estado.y, estado.larguraPagina - estado.margem, estado.y);
+    estado.y += 5;
+}
+
+function gerarPdfChecklistDireto() {
+    const pdf = new window.jspdf.jsPDF("p", "mm", "a4");
+    const data = new Date().toLocaleDateString("pt-BR");
+    const estado = {
+        margem: 14,
+        larguraPagina: pdf.internal.pageSize.getWidth(),
+        y: 18
+    };
+    const listaOrdenada = ordenarPorMercado(listaAtualPdf);
+    const mercados = [...new Set(listaOrdenada.map(function (item) {
+        return item.mercado;
+    }).filter(Boolean))];
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(18);
+    pdf.setTextColor("#2563EB");
+    pdf.text("Preco-Hub", estado.margem, estado.y);
+
+    estado.y += 8;
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(10);
+    pdf.setTextColor("#64748B");
+    pdf.text("Checklist de compras - gerado em " + data, estado.margem, estado.y);
+
+    estado.y += 12;
+    adicionarResumoPdf(pdf, estado, listaAtualPdf);
+
+    mercados.forEach(function (mercado) {
+        const itensMercado = listaOrdenada.filter(function (item) {
+            return item.mercado === mercado;
+        });
+
+        adicionarPaginaSeNecessario(pdf, estado, 18);
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(12);
+        pdf.setTextColor("#15803D");
+        pdf.text(mercado, estado.margem, estado.y);
+
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(9);
+        pdf.setTextColor("#64748B");
+        pdf.text("Subtotal: " + formatarPreco(calcularSubtotalMercado(listaAtualPdf, mercado)), estado.larguraPagina - estado.margem, estado.y, {
+            align: "right"
+        });
+
+        estado.y += 8;
+        itensMercado.forEach(function (item) {
+            adicionarItemPdf(pdf, estado, item);
+        });
+    });
+
+    return pdf;
+}
+
+function baixarPdfChecklist() {
     const botaoPdf = document.getElementById("baixarPdfLista");
 
     if (!bibliotecasPdfDisponiveis()) {
-        alert("Nao foi possivel carregar as bibliotecas para gerar o PDF.");
+        alert("Nao foi possivel carregar a biblioteca para gerar o PDF.");
         return;
     }
 
@@ -1038,36 +1166,13 @@ async function baixarPdfChecklist() {
         botaoPdf.textContent = "Gerando PDF...";
     }
 
-    let areaCaptura = null;
-
     try {
-        areaCaptura = prepararCloneChecklistPdf();
-
-        if (!areaCaptura) {
-            throw new Error("Checklist nao encontrado.");
-        }
-
-        const documento = areaCaptura.querySelector(".checklist-pdf-documento");
-        const canvas = await html2canvas(documento, {
-            backgroundColor: null,
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            windowWidth: documento.scrollWidth,
-            windowHeight: documento.scrollHeight
-        });
-        const pdf = new window.jspdf.jsPDF("p", "mm", "a4");
-
-        adicionarCanvasAoPdf(pdf, canvas);
+        const pdf = gerarPdfChecklistDireto();
         pdf.save(nomeArquivoChecklistPdf());
     } catch (erro) {
         console.error(erro);
         alert("Nao foi possivel gerar o PDF da lista.");
     } finally {
-        if (areaCaptura) {
-            areaCaptura.remove();
-        }
-
         if (botaoPdf) {
             botaoPdf.disabled = listaAtualPdf.length === 0;
             botaoPdf.textContent = "Baixar PDF";

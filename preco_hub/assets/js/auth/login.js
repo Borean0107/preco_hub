@@ -55,7 +55,7 @@ function animarEntradaLogin() {
         card.querySelector("label[for='email']"),
         card.querySelector("#email"),
         card.querySelector("label[for='senha']"),
-        card.querySelector("#senha"),
+        card.querySelector("#grupoSenha") || card.querySelector("#senha"),
         card.querySelector(".btn-login"),
         card.querySelector(".login-actions")
     ] : [];
@@ -142,19 +142,42 @@ function esconderMensagemLogin() {
     mensagemLogin.textContent = "";
 }
 
-function configurarToggleSenha() {
-    const senhaInput = document.getElementById("senha");
-    const toggleSenha = document.getElementById("toggleSenha");
+function configurarTogglesSenha() {
+    const botoes = Array.from(document.querySelectorAll("[data-password-toggle]"));
 
-    if (!senhaInput || !toggleSenha) {
+    if (botoes.length === 0) {
         return;
     }
 
-    toggleSenha.addEventListener("click", function () {
-        const senhaVisivel = senhaInput.type === "text";
-        senhaInput.type = senhaVisivel ? "password" : "text";
-        toggleSenha.textContent = senhaVisivel ? "Mostrar" : "Ocultar";
-        toggleSenha.setAttribute("aria-label", senhaVisivel ? "Mostrar senha" : "Ocultar senha");
+    botoes.forEach(function (botao) {
+        const campo = document.getElementById(botao.dataset.passwordToggle || "");
+
+        if (!campo) {
+            return;
+        }
+
+        botao.addEventListener("click", function () {
+            const vaiMostrar = campo.type === "password";
+            const inicio = campo.selectionStart;
+            const fim = campo.selectionEnd;
+
+            campo.type = vaiMostrar ? "text" : "password";
+            botao.textContent = vaiMostrar ? "Ocultar" : "Mostrar";
+            botao.setAttribute("aria-label", vaiMostrar ? "Ocultar senha" : "Mostrar senha");
+            botao.setAttribute("aria-pressed", vaiMostrar ? "true" : "false");
+
+            try {
+                campo.focus({ preventScroll: true });
+            } catch (error) {
+                campo.focus();
+            }
+
+            if (typeof inicio === "number" && typeof fim === "number") {
+                try {
+                    campo.setSelectionRange(inicio, fim);
+                } catch (error) {}
+            }
+        });
     });
 }
 
@@ -181,7 +204,7 @@ function redirecionarUsuarioLogado(usuario) {
 }
 
 animarEntradaLogin();
-configurarToggleSenha();
+configurarTogglesSenha();
 
 fetch("backend/auth/me.php", {
     credentials: "include",

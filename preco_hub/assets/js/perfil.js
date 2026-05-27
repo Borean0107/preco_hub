@@ -9,20 +9,6 @@
         return document.getElementById(id);
     }
 
-    function formatarData(valor) {
-        if (!valor) {
-            return "-";
-        }
-
-        var data = new Date(String(valor).replace(" ", "T"));
-
-        if (isNaN(data.getTime())) {
-            return "-";
-        }
-
-        return data.toLocaleDateString("pt-BR");
-    }
-
     function usuarioEhAdmin(usuario) {
         var email = usuario && usuario.email ? usuario.email.toLowerCase() : "";
         return email === ADMIN_EMAIL;
@@ -43,6 +29,22 @@
         } else {
             window.location.href = destino;
         }
+    }
+
+    function animarEntradaInterface(elemento, opcoes) {
+        if (window.PrecoHubUIMotion && typeof window.PrecoHubUIMotion.enter === "function") {
+            return window.PrecoHubUIMotion.enter(elemento, opcoes);
+        }
+
+        return Promise.resolve();
+    }
+
+    function animarSaidaInterface(elemento, opcoes) {
+        if (window.PrecoHubUIMotion && typeof window.PrecoHubUIMotion.leave === "function") {
+            return window.PrecoHubUIMotion.leave(elemento, opcoes);
+        }
+
+        return Promise.resolve();
     }
 
     function obterUsuarioSalvo() {
@@ -98,16 +100,69 @@
         var caixaPerfil = obterElemento("caixaPerfil");
 
         if (caixaPerfil && !caixaPerfil.classList.contains("d-none")) {
-            caixaPerfil.classList.remove("perfil-caixa-aberta");
             window.clearTimeout(timeoutFecharCaixa);
-            timeoutFecharCaixa = window.setTimeout(function () {
-                caixaPerfil.classList.add("d-none");
-            }, DURACAO_ANIMACAO_CAIXA);
+            caixaPerfil.dataset.perfilAberta = "0";
+
+            if (window.PrecoHubUIMotion) {
+                animarSaidaInterface(caixaPerfil, {
+                    distancia: -6,
+                    escala: 0.985,
+                    duracao: DURACAO_ANIMACAO_CAIXA
+                }).then(function () {
+                    if (caixaPerfil.dataset.perfilAberta !== "1") {
+                        caixaPerfil.classList.remove("perfil-caixa-aberta");
+                        caixaPerfil.classList.add("d-none");
+                    }
+                });
+            } else {
+                caixaPerfil.classList.remove("perfil-caixa-aberta");
+                timeoutFecharCaixa = window.setTimeout(function () {
+                    caixaPerfil.classList.add("d-none");
+                }, DURACAO_ANIMACAO_CAIXA);
+            }
         }
 
         if (botaoPerfil) {
             botaoPerfil.setAttribute("aria-expanded", "false");
         }
+    }
+
+    function animarFormularioSenha(formTrocarSenha, deveAbrir) {
+        if (!formTrocarSenha) {
+            return;
+        }
+
+        if (deveAbrir) {
+            formTrocarSenha.classList.remove("d-none");
+            animarEntradaInterface(formTrocarSenha, {
+                distancia: 6,
+                escala: 0.99,
+                duracao: 170
+            });
+            return;
+        }
+
+        animarSaidaInterface(formTrocarSenha, {
+            distancia: -4,
+            escala: 0.99,
+            duracao: 140
+        }).then(function () {
+            if (formTrocarSenha.dataset.senhaAberta !== "1") {
+                formTrocarSenha.classList.add("d-none");
+            }
+        });
+    }
+
+    function alternarFormularioSenha(formTrocarSenha) {
+        var deveAbrir;
+
+        if (!formTrocarSenha) {
+            return;
+        }
+
+        deveAbrir = formTrocarSenha.classList.contains("d-none");
+        formTrocarSenha.dataset.senhaAberta = deveAbrir ? "1" : "0";
+        animarFormularioSenha(formTrocarSenha, deveAbrir);
     }
 
     function abrirCaixa() {
@@ -119,10 +174,16 @@
         }
 
         window.clearTimeout(timeoutFecharCaixa);
+        caixaPerfil.dataset.perfilAberta = "1";
         caixaPerfil.classList.remove("d-none");
 
         window.requestAnimationFrame(function () {
             caixaPerfil.classList.add("perfil-caixa-aberta");
+            animarEntradaInterface(caixaPerfil, {
+                distancia: 8,
+                escala: 0.985,
+                duracao: DURACAO_ANIMACAO_CAIXA
+            });
         });
 
         botaoPerfil.setAttribute("aria-expanded", "true");
@@ -202,9 +263,7 @@
             perfilNomeCurto: primeiroNome,
             perfilNomeTopo: nome,
             perfilNome: nome,
-            perfilEmail: email,
-            perfilDataCriacao: formatarData(usuario.data_criacao),
-            perfilTotalItens: String(usuario.total_itens_lista || 0)
+            perfilEmail: email
         };
 
         Object.keys(campos).forEach(function (id) {
@@ -241,22 +300,12 @@
         var caixaPerfil = obterElemento("caixaPerfil");
         var botaoSair = obterElemento("botaoSair");
 
-        if (!caixaPerfil || !botaoSair || obterElemento("perfilDataCriacao")) {
+        if (!caixaPerfil || !botaoSair || obterElemento("botaoTrocarSenha")) {
             return;
         }
 
         var complemento = document.createElement("div");
         complemento.innerHTML = `
-            <div class="perfil-info">
-                <span>Conta criada em</span>
-                <strong id="perfilDataCriacao">-</strong>
-            </div>
-
-            <div class="perfil-info">
-                <span>Itens na lista</span>
-                <strong id="perfilTotalItens">0</strong>
-            </div>
-
             <button class="btn btn-outline-secondary w-100 mt-3" id="botaoTrocarSenha" type="button">
                 Trocar senha
             </button>
@@ -457,9 +506,7 @@
         if (botaoTrocarSenha && !botaoTrocarSenha.dataset.perfilEvento) {
             botaoTrocarSenha.dataset.perfilEvento = "true";
             botaoTrocarSenha.addEventListener("click", function () {
-                if (formTrocarSenha) {
-                    formTrocarSenha.classList.toggle("d-none");
-                }
+                alternarFormularioSenha(formTrocarSenha);
             });
         }
 
