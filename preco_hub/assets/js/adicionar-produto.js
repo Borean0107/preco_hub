@@ -1,12 +1,27 @@
 const API_LISTAR_PRODUTOS = "backend/produtos/listar.php";
+const API_LISTAR_CATEGORIAS = "backend/categorias/listar.php";
 const API_SALVAR_PRODUTO = "backend/produtos/salvar.php";
 const API_REMOVER_TODOS_PRODUTOS = "backend/produtos/remover-todos.php";
 const API_DESTAQUE_PRODUTO = "backend/produtos/destaque.php";
+const CATEGORIAS_PADRAO_PRODUTO = [
+    "Arroz",
+    "Feij\u00e3o",
+    "Macarr\u00e3o",
+    "Caf\u00e9",
+    "Leite",
+    "\u00d3leo",
+    "Farinha",
+    "Suco",
+    "Outros"
+];
 
 const formAdicionarProduto = document.getElementById("formAdicionarProduto");
 const nomeProduto = document.getElementById("nomeProduto");
 const marcaProduto = document.getElementById("marcaProduto");
 const categoriaProduto = document.getElementById("categoriaProduto");
+const categoriaProdutoCombo = document.getElementById("categoriaProdutoCombo");
+const botaoAbrirCategoriasProduto = document.getElementById("abrirCategoriasProduto");
+const categoriasProdutoSugestoes = document.getElementById("categoriasProdutoSugestoes");
 const imagemProduto = document.getElementById("imagemProduto");
 const mercadoNomeCampos = document.querySelectorAll("input[name='mercadoNome[]']");
 const mercadoPrecoCampos = document.querySelectorAll("input[name='mercadoPreco[]']");
@@ -19,6 +34,8 @@ const mensagemSucesso = document.getElementById("mensagemSucesso");
 const listaProdutosAdicionados = document.getElementById("listaProdutosAdicionados");
 const produtoEditandoId = document.getElementById("produtoEditandoId");
 const botaoRemoverTodosProdutos = document.getElementById("botaoRemoverTodosProdutos");
+
+let categoriasProdutoCache = CATEGORIAS_PADRAO_PRODUTO.slice();
 
 function formatarPreco(valor) {
     return Number(valor).toLocaleString("pt-BR", {
@@ -34,6 +51,23 @@ function escaparHtml(valor) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
+}
+
+function normalizarCategoria(valor) {
+    return String(valor || "")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+function normalizarChaveCategoria(valor) {
+    return normalizarCategoria(valor)
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+}
+
+function categoriaEhOutros(valor) {
+    return normalizarChaveCategoria(valor) === "outros";
 }
 
 function produtoEstaEmDestaque(produto) {
@@ -162,6 +196,202 @@ async function criarHeadersMutacaoAdmin(headers) {
     }, headers || {});
 }
 
+function atualizarCategoriasProduto(categorias) {
+    const usadas = new Set();
+    const categoriasUnicas = [];
+
+    (categorias || []).forEach(function (categoria) {
+        const nome = normalizarCategoria(
+            typeof categoria === "object" && categoria !== null
+                ? categoria.nome_categoria
+                : categoria
+        );
+        const chave = normalizarChaveCategoria(nome);
+
+        if (!nome || usadas.has(chave)) {
+            return;
+        }
+
+        usadas.add(chave);
+        categoriasUnicas.push(nome);
+    });
+
+    categoriasUnicas.sort(function (a, b) {
+        if (categoriaEhOutros(a) && !categoriaEhOutros(b)) {
+            return 1;
+        }
+
+        if (!categoriaEhOutros(a) && categoriaEhOutros(b)) {
+            return -1;
+        }
+
+        return a.localeCompare(b, "pt-BR", { sensitivity: "base" });
+    });
+
+    categoriasProdutoCache = categoriasUnicas;
+    renderizarSugestoesCategorias(
+        categoriasProdutoSugestoes && !categoriasProdutoSugestoes.classList.contains("d-none")
+    );
+}
+
+function categoriaExiste(valor) {
+    const chave = normalizarChaveCategoria(valor);
+
+    return categoriasProdutoCache.some(function (categoria) {
+        return normalizarChaveCategoria(categoria) === chave;
+    });
+}
+
+function garantirOpcaoCategoria(valor) {
+    const nome = normalizarCategoria(valor);
+
+    if (!nome) {
+        return;
+    }
+
+    atualizarCategoriasProduto(categoriasProdutoCache.concat(nome));
+}
+
+function obterCategoriasFiltradas() {
+    const termo = normalizarChaveCategoria(categoriaProduto ? categoriaProduto.value : "");
+
+    if (!termo) {
+        return categoriasProdutoCache;
+    }
+
+    return categoriasProdutoCache.filter(function (categoria) {
+        return normalizarChaveCategoria(categoria).indexOf(termo) !== -1;
+    });
+}
+
+function fecharSugestoesCategorias() {
+    if (categoriasProdutoSugestoes) {
+        categoriasProdutoSugestoes.classList.add("d-none");
+    }
+
+    if (categoriaProduto) {
+        categoriaProduto.setAttribute("aria-expanded", "false");
+    }
+}
+
+function criarBotaoCategoria(nomeCategoria, selecionada) {
+    const botao = document.createElement("button");
+
+    botao.type = "button";
+    botao.className = "categoria-produto-opcao" + (selecionada ? " is-active" : "");
+    botao.dataset.categoriaValor = nomeCategoria;
+    botao.setAttribute("role", "option");
+    botao.setAttribute("aria-selected", selecionada ? "true" : "false");
+    botao.textContent = nomeCategoria;
+
+    return botao;
+}
+
+function criarBotaoNovaCategoria(nomeCategoria) {
+    const botao = document.createElement("button");
+    const label = document.createElement("span");
+    const valor = document.createElement("strong");
+
+    botao.type = "button";
+    botao.className = "categoria-produto-opcao categoria-produto-criar";
+    botao.dataset.categoriaValor = nomeCategoria;
+    botao.setAttribute("role", "option");
+    botao.setAttribute("aria-selected", "false");
+
+    label.textContent = "Adicionar categoria";
+    valor.textContent = nomeCategoria;
+
+    botao.appendChild(label);
+    botao.appendChild(valor);
+
+    return botao;
+}
+
+function renderizarSugestoesCategorias(abrir) {
+    if (!categoriasProdutoSugestoes) {
+        return;
+    }
+
+    categoriasProdutoSugestoes.innerHTML = "";
+
+    if (!abrir) {
+        fecharSugestoesCategorias();
+        return;
+    }
+
+    const categoriaDigitada = normalizarCategoria(categoriaProduto ? categoriaProduto.value : "");
+    const chaveDigitada = normalizarChaveCategoria(categoriaDigitada);
+    const categoriasFiltradas = obterCategoriasFiltradas();
+
+    categoriasFiltradas.forEach(function (nomeCategoria) {
+        categoriasProdutoSugestoes.appendChild(
+            criarBotaoCategoria(nomeCategoria, normalizarChaveCategoria(nomeCategoria) === chaveDigitada)
+        );
+    });
+
+    if (categoriaDigitada && !categoriaExiste(categoriaDigitada)) {
+        categoriasProdutoSugestoes.appendChild(criarBotaoNovaCategoria(categoriaDigitada));
+    }
+
+    if (categoriasProdutoSugestoes.children.length === 0) {
+        const vazio = document.createElement("div");
+        vazio.className = "categoria-produto-vazio";
+        vazio.textContent = "Nenhuma categoria encontrada.";
+        categoriasProdutoSugestoes.appendChild(vazio);
+    }
+
+    categoriasProdutoSugestoes.classList.remove("d-none");
+
+    if (categoriaProduto) {
+        categoriaProduto.setAttribute("aria-expanded", "true");
+    }
+}
+
+function selecionarCategoriaProduto(valor) {
+    const nome = normalizarCategoria(valor);
+
+    if (!nome || !categoriaProduto) {
+        return;
+    }
+
+    categoriaProduto.value = nome;
+    garantirOpcaoCategoria(nome);
+    fecharSugestoesCategorias();
+}
+
+async function carregarCategoriasProduto(categoriaExtra) {
+    try {
+        const response = await fetch(API_LISTAR_CATEGORIAS, {
+            cache: "no-store",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error("Nao foi possivel carregar as categorias.");
+        }
+
+        const data = await lerJsonSeguro(response);
+
+        if (!data.success || !Array.isArray(data.data)) {
+            throw new Error("Resposta invalida de categorias.");
+        }
+
+        atualizarCategoriasProduto(
+            CATEGORIAS_PADRAO_PRODUTO.concat(data.data, categoriaExtra ? [categoriaExtra] : [])
+        );
+    } catch (error) {
+        console.error(error);
+
+        if (categoriaExtra) {
+            garantirOpcaoCategoria(categoriaExtra);
+        }
+    }
+
+    return categoriasProdutoCache;
+}
+
 function resetarPreview() {
     if (previewImagem) {
         previewImagem.src = "";
@@ -284,6 +514,7 @@ function limparFormulario() {
     if (!formAdicionarProduto) return;
 
     formAdicionarProduto.reset();
+    fecharSugestoesCategorias();
     resetarPreview();
 
     if (botaoSalvarProduto) {
@@ -320,13 +551,20 @@ function obterMercadosFormulario() {
 function validarFormulario() {
     const nome = nomeProduto.value.trim();
     const marca = marcaProduto.value.trim();
-    const categoria = categoriaProduto.value;
+    const categoria = normalizarCategoria(categoriaProduto.value);
     const imagem = imagemProduto.files[0];
     const mercados = obterMercadosFormulario();
     const editando = produtoEditandoId && produtoEditandoId.value;
 
+    categoriaProduto.value = categoria;
+
     if (!nome || !marca || !categoria) {
         mostrarMensagem("Preencha nome, marca e categoria.", "warning");
+        return false;
+    }
+
+    if (categoria.length > 100) {
+        mostrarMensagem("A categoria deve ter no maximo 100 caracteres.", "warning");
         return false;
     }
 
@@ -537,21 +775,6 @@ function ativarBotoesEditar(produtos) {
     });
 }
 
-function garantirOpcaoSelect(select, valor) {
-    if (!select || !valor) return;
-
-    const existe = Array.from(select.options).some(function (option) {
-        return option.value.toLowerCase() === String(valor).toLowerCase();
-    });
-
-    if (!existe) {
-        const option = document.createElement("option");
-        option.value = valor;
-        option.textContent = valor;
-        select.appendChild(option);
-    }
-}
-
 function iniciarEdicaoProduto(produto) {
     if (!formAdicionarProduto) return;
 
@@ -559,7 +782,7 @@ function iniciarEdicaoProduto(produto) {
     nomeProduto.value = produto.nome_produto || "";
     marcaProduto.value = produto.nome_fabricante || "";
 
-    garantirOpcaoSelect(categoriaProduto, produto.nome_categoria);
+    garantirOpcaoCategoria(produto.nome_categoria);
     categoriaProduto.value = produto.nome_categoria || "";
 
     preencherPreview(produto.imagem_produto || "");
@@ -680,6 +903,7 @@ async function salvarProduto() {
     }
 
     const formData = new FormData(formAdicionarProduto);
+    const categoriaInformada = normalizarCategoria(formData.get("categoria"));
 
     try {
         const headers = await criarHeadersMutacaoAdmin();
@@ -695,8 +919,14 @@ async function salvarProduto() {
             throw new Error(data.message || "Erro ao salvar produto.");
         }
 
+        const categoriaSalva = normalizarCategoria(
+            data.data && data.data.categoria ? data.data.categoria : categoriaInformada
+        );
+
         mostrarMensagem(data.message || "Produto salvo com sucesso.", "success");
+        garantirOpcaoCategoria(categoriaSalva);
         limparFormulario();
+        await carregarCategoriasProduto(categoriaSalva);
         await renderizarProdutosCadastrados();
     } catch (error) {
         mostrarMensagem(error.message, "danger");
@@ -720,6 +950,107 @@ if (imagemProduto) {
     });
 }
 
+if (categoriaProduto) {
+    categoriaProduto.addEventListener("focus", function () {
+        renderizarSugestoesCategorias(true);
+    });
+
+    categoriaProduto.addEventListener("click", function () {
+        renderizarSugestoesCategorias(true);
+    });
+
+    categoriaProduto.addEventListener("input", function () {
+        renderizarSugestoesCategorias(true);
+    });
+
+    categoriaProduto.addEventListener("keydown", function (event) {
+        const primeiraOpcao = categoriasProdutoSugestoes
+            ? categoriasProdutoSugestoes.querySelector("[data-categoria-valor]")
+            : null;
+
+        if (event.key === "Enter") {
+            event.preventDefault();
+
+            if (primeiraOpcao) {
+                selecionarCategoriaProduto(primeiraOpcao.dataset.categoriaValor);
+                return;
+            }
+
+            selecionarCategoriaProduto(categoriaProduto.value);
+        }
+
+        if (event.key === "Escape") {
+            fecharSugestoesCategorias();
+        }
+
+        if (event.key === "ArrowDown" && primeiraOpcao) {
+            event.preventDefault();
+            primeiraOpcao.focus();
+        }
+    });
+
+    categoriaProduto.addEventListener("blur", function () {
+        categoriaProduto.value = normalizarCategoria(categoriaProduto.value);
+    });
+}
+
+if (botaoAbrirCategoriasProduto) {
+    botaoAbrirCategoriasProduto.addEventListener("mousedown", function (event) {
+        event.preventDefault();
+
+        if (categoriasProdutoSugestoes && !categoriasProdutoSugestoes.classList.contains("d-none")) {
+            fecharSugestoesCategorias();
+            return;
+        }
+
+        if (categoriaProduto) {
+            categoriaProduto.focus();
+        }
+
+        renderizarSugestoesCategorias(true);
+    });
+}
+
+if (categoriasProdutoSugestoes) {
+    categoriasProdutoSugestoes.addEventListener("mousedown", function (event) {
+        const botao = event.target.closest("[data-categoria-valor]");
+
+        if (!botao) {
+            return;
+        }
+
+        event.preventDefault();
+        selecionarCategoriaProduto(botao.dataset.categoriaValor);
+    });
+
+    categoriasProdutoSugestoes.addEventListener("keydown", function (event) {
+        const botaoAtual = event.target.closest("[data-categoria-valor]");
+
+        if (!botaoAtual) {
+            return;
+        }
+
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selecionarCategoriaProduto(botaoAtual.dataset.categoriaValor);
+            return;
+        }
+
+        if (event.key === "Escape") {
+            fecharSugestoesCategorias();
+            if (categoriaProduto) {
+                categoriaProduto.focus();
+            }
+        }
+    });
+}
+
+document.addEventListener("mousedown", function (event) {
+    if (categoriaProdutoCombo && !categoriaProdutoCombo.contains(event.target)) {
+        fecharSugestoesCategorias();
+    }
+});
+
 if (formAdicionarProduto) {
     formAdicionarProduto.addEventListener("submit", function (event) {
         event.preventDefault();
@@ -736,6 +1067,7 @@ if (botaoRemoverTodosProdutos) {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+    carregarCategoriasProduto();
     renderizarProdutosCadastrados();
     resetarPreview();
 });

@@ -11,17 +11,30 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 exigirCsrfToken();
 
+function normalizarCampoCadastro($valor)
+{
+    if (is_array($valor)) {
+        return "";
+    }
+
+    return preg_replace('/\s+/', ' ', trim((string) $valor));
+}
+
 $produtoId = isset($_POST["id_produto"]) ? filter_var($_POST["id_produto"], FILTER_VALIDATE_INT) : null;
 $editando = $produtoId && $produtoId > 0;
-$nome = trim($_POST["nome"] ?? "");
-$marca = trim($_POST["marca"] ?? "");
-$categoria = trim($_POST["categoria"] ?? "");
+$nome = normalizarCampoCadastro($_POST["nome"] ?? "");
+$marca = normalizarCampoCadastro($_POST["marca"] ?? "");
+$categoria = normalizarCampoCadastro($_POST["categoria"] ?? "");
 $mercadoNomes = $_POST["mercadoNome"] ?? [];
 $mercadoPrecos = $_POST["mercadoPreco"] ?? [];
 $imagemUpload = $_FILES["imagemProduto"] ?? null;
 
 if (!$nome || !$marca || !$categoria || !is_array($mercadoNomes) || !is_array($mercadoPrecos) || count($mercadoNomes) === 0 || count($mercadoPrecos) === 0) {
     jsonResponse(false, "Preencha todos os campos obrigatorios.", null, 400);
+}
+
+if (mb_strlen($categoria, "UTF-8") > 100) {
+    jsonResponse(false, "A categoria deve ter no maximo 100 caracteres.", null, 400);
 }
 
 $mercados = [];
@@ -230,7 +243,7 @@ try {
         removerImagemProdutoLocal($produtoAtual["imagem_produto"]);
     }
 
-    jsonResponse(true, $editando ? "Produto atualizado com sucesso." : "Produto cadastrado com sucesso.", ["id_produto" => $idProduto], $editando ? 200 : 201);
+    jsonResponse(true, $editando ? "Produto atualizado com sucesso." : "Produto cadastrado com sucesso.", ["id_produto" => $idProduto, "categoria" => $categoria], $editando ? 200 : 201);
 } catch (Exception $e) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
