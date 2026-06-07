@@ -520,7 +520,7 @@ function filtrarProdutos() {
 
         if (correspondeAoTexto && correspondeACategoria) {
             animarFiltroProduto(produto, true);
-            alternarVisibilidadeAnimada(sinalizacaoFiltrado, !emDestaque && categoria !== "");
+            alternarVisibilidadeAnimada(sinalizacaoFiltrado, categoria !== "" || termo !== "");
             encontrados++;
         } else {
             alternarVisibilidadeAnimada(sinalizacaoFiltrado, false);
@@ -529,6 +529,11 @@ function filtrarProdutos() {
     });
 
     alternarVisibilidadeAnimada(mensagem, (termo !== "" || categoria !== "") && encontrados === 0);
+
+    // Atualiza estado visual do botão de filtros quando houver termo ou categoria
+    try {
+        atualizarBotaoFiltroCategoria(categoriaFiltroSelecionada);
+    } catch (e) {}
 
     atualizarMensagensSecoes();
 }
@@ -541,8 +546,19 @@ function atualizarBotaoFiltroCategoria(nomeCategoria) {
     }
 
     botao.textContent = "Filtrar";
-    botao.title = nomeCategoria ? "Filtrando por " + nomeCategoria : "Filtrar por categoria";
-    botao.classList.toggle("is-active", Boolean(nomeCategoria));
+    const campoBusca = document.getElementById("campoBusca");
+    const termo = campoBusca ? String(campoBusca.value || "").trim() : "";
+    const ativo = Boolean(nomeCategoria) || (termo.length >= 2);
+
+    if (nomeCategoria) {
+        botao.title = "Filtrando por " + nomeCategoria;
+    } else if (termo.length >= 2) {
+        botao.title = "Busca ativa: " + termo;
+    } else {
+        botao.title = "Filtrar por categoria";
+    }
+
+    botao.classList.toggle("is-active", ativo);
 }
 
 function atualizarIndicadorFiltroProdutos() {

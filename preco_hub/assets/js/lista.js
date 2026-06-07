@@ -1122,6 +1122,11 @@ async function calcularEstrategia(lista, renderId, opcoes) {
         estrategiaContainer.innerHTML = `
             <p class="mb-0 text-muted">Todos os itens ja foram marcados como comprados.</p>
         `;
+        // atualizar total para zero quando tudo estiver comprado
+        try {
+            const totalPrecoEl = document.getElementById("totalPreco");
+            if (totalPrecoEl) totalPrecoEl.textContent = formatarPreco(0);
+        } catch (e) {}
         return;
     }
 
@@ -1175,6 +1180,15 @@ async function calcularEstrategia(lista, renderId, opcoes) {
         estrategiaContainer.innerHTML = `
             <p class="mb-0 text-muted">Nao ha precos disponiveis para calcular a estrategia.</p>
         `;
+        // quando não há mercado vantajoso, exibir total padrão baseado nos preços já presentes na lista
+        try {
+            const total = lista.reduce(function (soma, item) {
+                const preco = obterPrecoNumericoItem(item);
+                return item.comprado || preco === null ? soma : soma + preco * item.quantidade;
+            }, 0);
+            const totalPrecoEl = document.getElementById("totalPreco");
+            if (totalPrecoEl) totalPrecoEl.textContent = formatarPreco(total);
+        } catch (e) {}
         return;
     }
 
@@ -1184,6 +1198,22 @@ async function calcularEstrategia(lista, renderId, opcoes) {
 
     mercadoVantajosoAtual = mercadoVantajoso ? mercadoVantajoso.mercado : "";
     atualizarMarcadorMercadoVantajoso(mercadoVantajosoAtual);
+
+    // atualizar o total exibido para o total do mercado indicado (resumoMercado.totalMercado)
+    try {
+        const totalPrecoEl = document.getElementById("totalPreco");
+        if (totalPrecoEl) {
+            if (resumoMercado && typeof resumoMercado.totalMercado === 'number') {
+                totalPrecoEl.textContent = formatarPreco(resumoMercado.totalMercado);
+            } else {
+                const totalPadrao = lista.reduce(function (soma, item) {
+                    const preco = obterPrecoNumericoItem(item);
+                    return item.comprado || preco === null ? soma : soma + preco * item.quantidade;
+                }, 0);
+                totalPrecoEl.textContent = formatarPreco(totalPadrao);
+            }
+        }
+    } catch (e) {}
 
     estrategiaContainer.innerHTML = `
         <div class="estrategia-box">

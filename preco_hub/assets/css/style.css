@@ -695,6 +695,35 @@ main {
     background-color: var(--azul-escuro);
 }
 
+/* Destaque visual quando filtro ativo: badge + pulso */
+.hero-search .botao-filtros-categoria.is-active {
+    position: relative;
+    overflow: visible;
+}
+
+.hero-search .botao-filtros-categoria.is-active::after {
+    content: "Filtrando";
+    display: inline-block;
+    margin-left: 12px;
+    padding: 4px 8px;
+    background-color: #ffffff;
+    color: var(--azul-escuro);
+    font-weight: 700;
+    font-size: 0.85rem;
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(15,23,42,0.08);
+}
+
+@keyframes filtroPulse {
+    0% { box-shadow: 0 6px 16px rgba(37,99,235,0.14); }
+    50% { box-shadow: 0 10px 30px rgba(37,99,235,0.18); }
+    100% { box-shadow: 0 6px 16px rgba(37,99,235,0.14); }
+}
+
+.hero-search .botao-filtros-categoria.is-active {
+    animation: filtroPulse 2000ms ease-in-out infinite;
+}
+
 .hero-search .hero-search-input #botaoBusca {
     border-radius: 0 16px 16px 0 !important;
 }
@@ -2965,6 +2994,11 @@ textarea {
         border-radius: 0 0 16px 16px !important;
         padding: 0 18px !important;
         font-size: 1rem;
+    }
+
+    /* Quando o botão de busca é removido, aplicar arredondamento completo ao input */
+    .hero-search .hero-search-input .form-control.full-rounded {
+        border-radius: 16px !important;
     }
 
     .hero-search .botao-filtros-categoria {
