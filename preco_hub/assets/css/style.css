@@ -91,7 +91,7 @@ body.login-body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background-image: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.42)), url("../../fundo.jpg");
+    background-image: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.42)), url("../img/fundo.jpg");
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
@@ -1000,12 +1000,20 @@ body.filtro-produtos-ativo .produtos-secundarios {
 
 .produtos-destaque-scroll {
     display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
     gap: 24px;
     overflow-x: auto;
     overflow-y: hidden;
     padding: 4px 4px 18px;
     scroll-padding-left: 4px;
     scroll-snap-type: x proximity;
+}
+
+body.filtro-produtos-ativo .produtos-destaque-scroll {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-start;
 }
 
 .produtos-destaque-scroll .produto-item {
@@ -2199,7 +2207,7 @@ body[data-site="usuario"] .hero-profissional {
     min-height: 620px;
     display: flex;
     align-items: center;
-    background-image: url("../../fundodashboard.png");
+    background-image: url("../img/fundodashboard.png");
     background-size: cover;
     background-position: center right;
     background-repeat: no-repeat;
@@ -2937,7 +2945,7 @@ textarea {
         padding: 2.6rem 0 2.2rem !important;
         background-image:
             linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(248, 250, 252, 0.96)),
-            url("../../fundodashboard.png");
+            url("../img/fundodashboard.png");
     }
 
     body[data-site="usuario"] .hero-title,

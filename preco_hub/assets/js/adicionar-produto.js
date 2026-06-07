@@ -32,6 +32,8 @@ const botaoSalvarProduto = document.getElementById("botaoSalvarProduto");
 const botaoCancelarEdicao = document.getElementById("botaoCancelarEdicao");
 const mensagemSucesso = document.getElementById("mensagemSucesso");
 const listaProdutosAdicionados = document.getElementById("listaProdutosAdicionados");
+const campoBuscaAdminProdutos = document.getElementById("campoBuscaAdminProdutos");
+const mensagemNenhumProdutoAdmin = document.getElementById("mensagemNenhumProdutoAdmin");
 const produtoEditandoId = document.getElementById("produtoEditandoId");
 const botaoRemoverTodosProdutos = document.getElementById("botaoRemoverTodosProdutos");
 
@@ -57,6 +59,14 @@ function normalizarCategoria(valor) {
     return String(valor || "")
         .replace(/\s+/g, " ")
         .trim();
+}
+
+function normalizarTexto(valor) {
+    return String(valor || "")
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
 }
 
 function normalizarChaveCategoria(valor) {
@@ -647,7 +657,10 @@ async function renderizarProdutosCadastrados() {
         const emDestaque = produtoEstaEmDestaque(produto);
 
         return `
-            <div class="produto-adicionado-item ${emDestaque ? "is-destaque" : ""}">
+            <div class="produto-adicionado-item ${emDestaque ? "is-destaque" : ""}"
+                data-nome="${nomeSeguro}"
+                data-marca="${fabricanteSeguro}"
+                data-categoria="${categoriaSeguro}">
                 <div class="produto-adicionado-topo">
                     <div class="produto-adicionado-info">
                         <div class="produto-adicionado-titulo">
@@ -700,6 +713,37 @@ async function renderizarProdutosCadastrados() {
     ativarBotoesRemover();
     ativarBotoesDestaque();
     ativarBotoesEditar(produtos);
+    aplicarFiltroProdutosAdicionados();
+}
+
+function aplicarFiltroProdutosAdicionados() {
+    if (!listaProdutosAdicionados || !campoBuscaAdminProdutos) {
+        return;
+    }
+
+    const termo = normalizarTexto(campoBuscaAdminProdutos.value);
+    const itens = Array.from(listaProdutosAdicionados.querySelectorAll(".produto-adicionado-item"));
+    let encontrados = 0;
+
+    itens.forEach(function (item) {
+        const textoItem = [
+            item.dataset.nome || "",
+            item.dataset.marca || "",
+            item.dataset.categoria || ""
+        ].map(normalizarTexto).join(" ");
+
+        const corresponde = termo === "" || textoItem.indexOf(termo) !== -1;
+        item.style.display = corresponde ? "" : "none";
+
+        if (corresponde) {
+            encontrados += 1;
+        }
+    });
+
+    if (mensagemNenhumProdutoAdmin) {
+        const mostrarMensagem = termo !== "" && encontrados === 0;
+        mensagemNenhumProdutoAdmin.classList.toggle("d-none", !mostrarMensagem);
+    }
 }
 
 function ativarBotoesDestaque() {
@@ -1064,6 +1108,10 @@ if (botaoCancelarEdicao) {
 
 if (botaoRemoverTodosProdutos) {
     botaoRemoverTodosProdutos.addEventListener("click", removerTodosProdutos);
+}
+
+if (campoBuscaAdminProdutos) {
+    campoBuscaAdminProdutos.addEventListener("input", aplicarFiltroProdutosAdicionados);
 }
 
 document.addEventListener("DOMContentLoaded", function () {

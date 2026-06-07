@@ -353,6 +353,23 @@
                                 Remover todos
                             </button>
                         </div>
+                        <div class="mb-3">
+                            <div class="input-group">
+                                <span class="input-group-text" id="buscaProdutoIcon">
+                                    <img src="assets/img/icons/search.png" alt="Pesquisar" width="18" height="18" loading="lazy" decoding="async">
+                                </span>
+                                <input
+                                    type="search"
+                                    id="campoBuscaAdminProdutos"
+                                    class="form-control"
+                                    placeholder="Pesquisar produto, marca ou categoria"
+                                    aria-label="Pesquisar produtos cadastrados"
+                                    aria-describedby="buscaProdutoIcon">
+                            </div>
+                            <p id="mensagemNenhumProdutoAdmin" class="text-muted mt-2 mb-0 d-none">
+                                Nenhum produto encontrado.
+                            </p>
+                        </div>
                         <div id="listaProdutosAdicionados" class="produtos-adicionados-vazio text-muted">
                             Nenhum produto cadastrado nesta tela ainda.
                         </div>

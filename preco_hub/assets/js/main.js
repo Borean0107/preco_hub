@@ -520,7 +520,7 @@ function filtrarProdutos() {
 
         if (correspondeAoTexto && correspondeACategoria) {
             animarFiltroProduto(produto, true);
-            alternarVisibilidadeAnimada(sinalizacaoFiltrado, categoria !== "" || termo !== "");
+            alternarVisibilidadeAnimada(sinalizacaoFiltrado, categoria !== "");
             encontrados++;
         } else {
             alternarVisibilidadeAnimada(sinalizacaoFiltrado, false);
@@ -546,18 +546,9 @@ function atualizarBotaoFiltroCategoria(nomeCategoria) {
     }
 
     botao.textContent = "Filtrar";
-    const campoBusca = document.getElementById("campoBusca");
-    const termo = campoBusca ? String(campoBusca.value || "").trim() : "";
-    const ativo = Boolean(nomeCategoria) || (termo.length >= 2);
+    const ativo = Boolean(nomeCategoria);
 
-    if (nomeCategoria) {
-        botao.title = "Filtrando por " + nomeCategoria;
-    } else if (termo.length >= 2) {
-        botao.title = "Busca ativa: " + termo;
-    } else {
-        botao.title = "Filtrar por categoria";
-    }
-
+    botao.title = ativo ? "Filtrando por " + nomeCategoria : "Filtrar por categoria";
     botao.classList.toggle("is-active", ativo);
 }
 
@@ -809,6 +800,34 @@ function renderizarListaProdutos(container, produtos) {
     });
 }
 
+function ajustarLayoutDestaqueParaFiltro(filtroAtivo) {
+    const containerDestaques = document.getElementById("listaProdutos");
+    const containerOutros = document.getElementById("listaProdutosOutros");
+
+    if (!containerDestaques || !containerOutros) {
+        return;
+    }
+
+    if (filtroAtivo) {
+        const destaqueCards = Array.from(containerDestaques.querySelectorAll(".produto-item"));
+        destaqueCards.forEach(function (card) {
+            if (!containerOutros.contains(card)) {
+                containerOutros.appendChild(card);
+            }
+        });
+        containerDestaques.style.display = "none";
+        return;
+    }
+
+    containerDestaques.style.display = "";
+    const destaqueCards = Array.from(containerOutros.querySelectorAll('.produto-item[data-destaque="1"]'));
+    destaqueCards.forEach(function (card) {
+        if (!containerDestaques.contains(card)) {
+            containerDestaques.appendChild(card);
+        }
+    });
+}
+
 function atualizarMensagensSecoes() {
     const campoBusca = document.getElementById("campoBusca");
     const termo = campoBusca ? normalizarTexto(campoBusca.value.trim()) : "";
@@ -824,19 +843,23 @@ function atualizarMensagensSecoes() {
     let outrosVisiveis = [];
 
     document.body.classList.toggle("filtro-produtos-ativo", filtroAtivo);
+    ajustarLayoutDestaqueParaFiltro(filtroAtivo);
 
     if (mensagemDestaques && containerDestaques) {
         const destaques = Array.from(containerDestaques.querySelectorAll(".produto-item"));
-        destaquesVisiveis = destaques.filter(function (produto) {
+        const destaquesVisiveis = destaques.filter(function (produto) {
             return produto.dataset.filtroVisivel !== "0" && produto.style.display !== "none";
         });
 
-        if (destaques.length === 0) {
-            mensagemDestaques.textContent = "Nenhum produto marcado como destaque.";
-            alternarVisibilidadeAnimada(mensagemDestaques, !filtroAtivo);
-        } else {
-            mensagemDestaques.textContent = "Nenhum destaque encontrado para esta busca.";
+        if (filtroAtivo) {
             alternarVisibilidadeAnimada(mensagemDestaques, false);
+        } else {
+            if (destaques.length === 0) {
+                mensagemDestaques.textContent = "Nenhum produto marcado como destaque.";
+                alternarVisibilidadeAnimada(mensagemDestaques, true);
+            } else {
+                alternarVisibilidadeAnimada(mensagemDestaques, false);
+            }
         }
     }
 
@@ -846,14 +869,20 @@ function atualizarMensagensSecoes() {
             return produto.dataset.filtroVisivel !== "0" && produto.style.display !== "none";
         });
 
-        if (outros.length === 0) {
-            mensagemOutros.textContent = "Nenhum outro produto cadastrado.";
-            alternarVisibilidadeAnimada(mensagemOutros, !filtroAtivo);
+        if (filtroAtivo) {
+            if (outrosVisiveis.length === 0) {
+                mensagemOutros.textContent = "Nenhum outro produto encontrado para este filtro.";
+                alternarVisibilidadeAnimada(mensagemOutros, true);
+            } else {
+                alternarVisibilidadeAnimada(mensagemOutros, false);
+            }
         } else {
-            mensagemOutros.textContent = filtroAtivo
-                ? "Nenhum outro produto encontrado para este filtro."
-                : "Nenhum outro produto cadastrado.";
-            alternarVisibilidadeAnimada(mensagemOutros, false);
+            if (outros.length === 0) {
+                mensagemOutros.textContent = "Nenhum outro produto cadastrado.";
+                alternarVisibilidadeAnimada(mensagemOutros, true);
+            } else {
+                alternarVisibilidadeAnimada(mensagemOutros, false);
+            }
         }
     }
 
